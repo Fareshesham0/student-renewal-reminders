@@ -1,0 +1,277 @@
+package rr;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+/** Keeps all students, history, notes and settings in one JSON file in the user's AppData folder. */
+public final class Store {
+    public record UndoItem(int id, Student before) {}
+    public record Note(int studentId, String createdAt, String note) {}
+    public record History(int studentId, String studentName, String studentNumber, String changedAt, String field, String oldValue, String newValue) {}
+
+    public final Path dir;
+    public final Path file;
+    private final List<Student> students = new ArrayList<>();
+    private final List<History> history = new ArrayList<>();
+    private final List<Note> notes = new ArrayList<>();
+    private final Map<String, String> settings = new LinkedHashMap<>();
+    private int nextId = 1;
+    public String loadWarning = "";
+
+    public static Path defaultDir() {
+        String override = System.getProperty("rr.data");
+        if (override != null && !override.isBlank()) return Paths.get(override);
+        String appData = System.getenv("APPDATA");
+        if (appData != null && !appData.isBlank()) return Paths.get(appData, "StudentRenewalReminders");
+        return Paths.get(System.getProperty("user.home"), ".student-renewal-reminders");
+    }
+
+    public Store(Path dir) {
+        this.dir = dir;
+        this.file = dir.resolve("renewal_data.json");
+        try { Files.createDirectories(dir); } catch (IOException ignored) { }
+        load();
+    }
+
+    // ---------- loading and saving ----------
+    private void load() {
+        if (!Files.exists(file)) return;
+        try {
+            readFrom(Files.readString(file, StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            loadWarning = "The data file could not be read (" + e.getMessage() + "). A copy was kept next to it.";
+            try { Files.copy(file, dir.resolve("renewal_data_unreadable_" + stamp() + ".json")); } catch (IOException ignored) { }
+        }
+    }
+
+    private void readFrom(String text) {
+        Map<String, Object> root = Json.asMap(Json.parse(text));
+        students.clear(); history.clear(); notes.clear(); settings.clear();
+        for (Object o : Json.asList(root.get("students"))) students.add(Student.fromMap(Json.asMap(o)));
+        for (Object o : Json.asList(root.get("history"))) {
+            Map<String, Object> m = Json.asMap(o);
+            history.add(new History((int) Long.parseLong(Json.str(m.getOrDefault("student", "0"))), Json.str(m.get("name")), Json.str(m.get("number")), Json.str(m.get("at")), Json.str(m.get("field")), Json.str(m.get("old")), Json.str(m.get("new"))));
+        }
+        for (Object o : Json.asList(root.get("notes"))) {
+            Map<String, Object> m = Json.asMap(o);
+            notes.add(new Note((int) Long.parseLong(Json.str(m.getOrDefault("student", "0"))), Json.str(m.get("at")), Json.str(m.get("note"))));
+        }
+        for (Map.Entry<String, Object> e : Json.asMap(root.get("settings")).entrySet()) settings.put(e.getKey(), Json.str(e.getValue()));
+        int max = 0;
+        for (Student s : students) max = Math.max(max, s.id);
+        nextId = Math.max(max + 1, (int) Long.parseLong(Json.str(root.getOrDefault("next_id", "1"))));
+    }
+
+    private String toJson() {
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("format", "student-renewal-reminders");
+        root.put("version", 1);
+        root.put("next_id", nextId);
+        List<Object> list = new ArrayList<>();
+        for (Student s : students) list.add(s.toMap());
+        root.put("students", list);
+        List<Object> hist = new ArrayList<>();
+        for (History h : history) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("student", h.studentId()); m.put("name", h.studentName()); m.put("number", h.studentNumber());
+            m.put("at", h.changedAt()); m.put("field", h.field()); m.put("old", h.oldValue()); m.put("new", h.newValue());
+            hist.add(m);
+        }
+        root.put("history", hist);
+        List<Object> nl = new ArrayList<>();
+        for (Note n : notes) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("student", n.studentId()); m.put("at", n.createdAt()); m.put("note", n.note());
+            nl.add(m);
+        }
+        root.put("notes", nl);
+        root.put("settings", new LinkedHashMap<String, Object>(settings));
+        return Json.stringify(root);
+    }
+
+    /** Writes the data file safely (temporary file first, then rename). */
+    public synchronized void save() {
+        try {
+            Files.createDirectories(dir);
+            Path tmp = dir.resolve("renewal_data.json.tmp");
+            Files.writeString(tmp, toJson(), StandardCharsets.UTF_8);
+            try { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+            catch (AtomicMoveNotSupportedException e) { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING); }
+        } catch (IOException e) {
+            lastSaveError = e.getMessage();
+        }
+    }
+
+    public String lastSaveError = "";
+
+    public static String stamp() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")); }
+    public static String now() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")); }
+
+    // ---------- students ----------
+    public List<Student> all() { return new ArrayList<>(students); }
+
+    public List<Student> active() {
+        List<Student> out = new ArrayList<>();
+        for (Student s : students) if (!s.archived) out.add(s);
+        return out;
+    }
+
+    public Student find(int id) {
+        for (Student s : students) if (s.id == id) return s;
+        return null;
+    }
+
+    public Student add(Student s) {
+        s.id = nextId++;
+        students.add(s);
+        return s;
+    }
+
+    /** Puts a saved copy back (used by Undo). A null snapshot means the student did not exist before. */
+    public void restore(int id, Student snapshot) {
+        if (snapshot == null) {
+            students.removeIf(s -> s.id == id);
+            notes.removeIf(n -> n.studentId() == id);
+            history.removeIf(h -> h.studentId() == id);
+            return;
+        }
+        for (int i = 0; i < students.size(); i++) if (students.get(i).id == id) { students.set(i, snapshot.copy()); return; }
+        students.add(snapshot.copy());
+    }
+
+    public void remove(int id) { students.removeIf(s -> s.id == id); }
+
+    // ---------- history and notes ----------
+    public void record(Student s, String field, String oldValue, String newValue) {
+        record(s.id, s.name, s.studentId, field, oldValue, newValue);
+    }
+
+    public void record(int id, String name, String number, String field, String oldValue, String newValue) {
+        String o = oldValue == null ? "" : oldValue, n = newValue == null ? "" : newValue;
+        if (o.equals(n)) return;
+        history.add(new History(id, Util.nz(name), Util.nz(number), now(), field, o, n));
+    }
+
+    public List<History> historyFor(int id) {
+        List<History> out = new ArrayList<>();
+        for (int i = history.size() - 1; i >= 0; i--) if (history.get(i).studentId() == id) out.add(history.get(i));
+        return out;
+    }
+
+    public List<History> allHistory() { return new ArrayList<>(history); }
+
+    public void addNote(int id, String note) { notes.add(new Note(id, now(), note)); }
+
+    /** Newest first. Notes that start with [!] are pinned to the top when pinnedFirst is true. */
+    public List<Note> notesFor(int id, boolean pinnedFirst) {
+        List<Note> pinned = new ArrayList<>(), rest = new ArrayList<>();
+        for (int i = notes.size() - 1; i >= 0; i--) {
+            Note n = notes.get(i);
+            if (n.studentId() != id) continue;
+            if (pinnedFirst && n.note().startsWith("[!]")) pinned.add(n); else rest.add(n);
+        }
+        pinned.addAll(rest);
+        return pinned;
+    }
+
+    // ---------- settings ----------
+    public String get(String key, String def) { return settings.getOrDefault(key, def); }
+    public void set(String key, Object value) { settings.put(key, String.valueOf(value)); }
+    public void unset(String key) { settings.remove(key); }
+    public int getInt(String key, int def, int min, int max) {
+        try { return Math.max(min, Math.min(max, Integer.parseInt(get(key, String.valueOf(def)).trim()))); } catch (NumberFormatException e) { return def; }
+    }
+    public int reminderMonths() { return getInt("visa_reminder_months", 3, 0, 24); }
+
+    // ---------- backups ----------
+    public boolean autoBackupEnabled() { return get("auto_backup_enabled", "1").equals("1"); }
+    public Path backupFolder() {
+        String f = get("auto_backup_dir", "");
+        return f.isBlank() ? dir.resolve("backups") : Paths.get(f);
+    }
+    public int backupKeep() { return getInt("auto_backup_keep", 14, 1, 365); }
+
+    /** One backup file per day. Returns the file, or null if nothing was done. */
+    public Path runAutoBackup(boolean overwrite, boolean force) {
+        if (!autoBackupEnabled() && !force) return null;
+        Path folder = backupFolder();
+        Path path = folder.resolve("renewal_auto_" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + ".json");
+        try {
+            Files.createDirectories(folder);
+            if (Files.exists(path) && !(overwrite || force)) return null;
+            Path tmp = folder.resolve(path.getFileName() + ".tmp");
+            Files.writeString(tmp, toJson(), StandardCharsets.UTF_8);
+            Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+            List<String> names = new ArrayList<>();
+            try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) names.add(p.getFileName().toString()); }
+            Collections.sort(names);
+            for (int i = 0; i < names.size() - backupKeep(); i++) { try { Files.deleteIfExists(folder.resolve(names.get(i))); } catch (IOException ignored) { } }
+            String second = get("auto_backup_dir2", "").trim();
+            String secondError = "";
+            if (!second.isEmpty()) {
+                try {
+                    Path f2 = Paths.get(second);
+                    Files.createDirectories(f2);
+                    Files.copy(path, f2.resolve(path.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                    List<String> n2 = new ArrayList<>();
+                    try (var ds = Files.newDirectoryStream(f2, "renewal_auto_*.json")) { for (Path p : ds) n2.add(p.getFileName().toString()); }
+                    Collections.sort(n2);
+                    for (int i = 0; i < n2.size() - backupKeep(); i++) { try { Files.deleteIfExists(f2.resolve(n2.get(i))); } catch (IOException ignored) { } }
+                } catch (IOException | RuntimeException e2) { secondError = "Second folder: " + e2.getMessage(); }
+            }
+            String stamp = OffsetDateTime.now().withNano(0).toString();
+            set("last_auto_backup_at", stamp); set("last_auto_backup_path", path.toString()); set("last_backup_at", stamp); set("auto_backup_error", secondError);
+            save();
+            return path;
+        } catch (IOException e) {
+            set("auto_backup_error", e.getMessage()); save();
+            return null;
+        }
+    }
+
+    public void backupTo(Path target) throws IOException {
+        Files.writeString(target, toJson(), StandardCharsets.UTF_8);
+        set("last_backup_at", OffsetDateTime.now().withNano(0).toString());
+        save();
+    }
+
+    public record BackupInfo(Path path, String label, long size, Integer count) {}
+
+    public List<BackupInfo> listAutoBackups() {
+        List<BackupInfo> out = new ArrayList<>();
+        Path folder = backupFolder();
+        if (!Files.isDirectory(folder)) return out;
+        List<Path> files = new ArrayList<>();
+        try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) files.add(p); } catch (IOException e) { return out; }
+        files.sort(Comparator.comparing((Path p) -> p.getFileName().toString()).reversed());
+        for (Path p : files) {
+            String n = p.getFileName().toString();
+            try {
+                LocalDate d = LocalDate.parse(n.substring(13, 21), DateTimeFormatter.BASIC_ISO_DATE);
+                Integer count = null;
+                try { count = Json.asList(Json.asMap(Json.parse(Files.readString(p))).get("students")).size(); } catch (Exception ignored) { }
+                out.add(new BackupInfo(p, d.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Util.EN)), Files.size(p), count));
+            } catch (Exception ignored) { }
+        }
+        return out;
+    }
+
+    /** Replaces everything with the backup after saving a safety copy. Throws if the file is not a valid backup. */
+    public Path restoreFrom(Path backup) throws IOException {
+        String text = Files.readString(backup, StandardCharsets.UTF_8);
+        Map<String, Object> root;
+        try { root = Json.asMap(Json.parse(text)); } catch (RuntimeException e) { throw new IOException("This file doesn't look like a valid renewal app backup."); }
+        if (!(root.get("students") instanceof List)) throw new IOException("This file doesn't look like a valid renewal app backup.");
+        Path safety = dir.resolve("renewal_backup_before_restore_" + stamp() + ".json");
+        Files.writeString(safety, toJson(), StandardCharsets.UTF_8);
+        String theme = get("theme", "light");
+        readFrom(text);
+        set("theme", theme);
+        save();
+        return safety;
+    }
+}

@@ -1,0 +1,245 @@
+package rr;
+
+import java.util.*;
+
+/** Matches spreadsheet columns to student details and works out what an import would change. */
+public final class Importer {
+    private Importer() {}
+
+    public static final String[][] FIELD_CHOICES = {
+        {"name", "Student name *"}, {"student_id", "Student ID"}, {"country", "Country"}, {"email", "Email"},
+        {"phone", "Phone / extension"}, {"visa_expiry", "Visa expiry date"}, {"passport_number", "Passport number"},
+        {"passport_expiry", "Passport expiry date"}, {"study_status", "Study status (Studying / Defer)"},
+        {"home_address", "Home address"}, {"notes", "Notes"}, {"renewal_status", "Renewal status"},
+    };
+
+    public static final String[] PROFILE_FIELDS = {"name", "student_id", "country", "email", "phone", "visa_expiry", "passport_number", "passport_expiry", "study_status", "home_address", "notes"};
+    public static final Map<String, String> PROFILE_LABELS = new LinkedHashMap<>();
+    static {
+        String[][] l = {{"name", "Name"}, {"student_id", "Student ID"}, {"country", "Country"}, {"email", "Email"}, {"phone", "Phone"}, {"visa_expiry", "Visa expiry"},
+            {"passport_number", "Passport number"}, {"passport_expiry", "Passport expiry"}, {"study_status", "Study status"}, {"home_address", "Home address"}, {"notes", "Notes"}};
+        for (String[] x : l) PROFILE_LABELS.put(x[0], x[1]);
+    }
+
+    private static final Map<String, Set<String>> HEADERS = new LinkedHashMap<>();
+    static {
+        h("name", "name student studentname fullname studentfullname");
+        h("student_id", "studentid studentidnumber idnumber id studentnumber studentno matricnumber matricno");
+        h("email", "email emailaddress studentemail");
+        h("phone", "phone telephone mobile contact extension ext");
+        h("visa_expiry", "visaexpiry visaexpiration visaend visaenddate visaexpirydate expirydate expirationdate");
+        h("passport_number", "passportnumber passportno passportnum travel_document_number");
+        h("notes", "notes note comments");
+        h("study_status", "studystatus studyphase educationstatus academicstatus enrollmentstatus programstatus");
+        h("home_address", "homeaddress address residentialaddress studentaddress permanentaddress");
+        h("country", "country nationality homecountry countryoforigin citizenship nation countryname origin countrynationality nationalitycountry");
+        h("passport_expiry", "passportexpiry passportexpirydate passportexpiration passportexpirationdate passportvalidity passportvaliduntil passportvalidto");
+        h("renewal_status", "renewalstatus renewalprogress progress");
+        h("email_sent", "emailstatus emailsent emailsentstatus");
+        h("email_sent_date", "emailsentdate");
+        h("documents_received", "documentsreceived");
+        h("passport_received", "passportreceived");
+        h("application_submitted", "applicationsubmitted");
+        h("renewal_complete", "renewalcomplete");
+        h("passport_returned", "passportreturned passportgiventostudent");
+        h("archived", "archived isarchived");
+        h("checklist_passport_received", "checklistpassportreceived passportdocumentreceived originalpassportreceived");
+        h("photo_received", "visacopyreceived visacopy photoreceived photo photodocumentreceived");
+        h("forms_received", "attendanceslipreceived attendanceslip formsreceived formreceived forms renewalformsreceived");
+        h("other_documents_received", "otherdocumentsreceived otherdocsreceived otherdocuments");
+        h("custom_missing_documents", "missingdocuments custommissingdocuments additionalmissingdocuments");
+        h("last_result_received", "lastresultreceived lastresult finalresultreceived");
+    }
+
+    private static void h(String field, String aliases) { HEADERS.put(field, new HashSet<>(Arrays.asList(aliases.split(" ")))); }
+
+    private static final Set<String> BOOLEAN_FIELDS = Set.of("email_sent", "documents_received", "passport_received", "application_submitted", "renewal_complete", "passport_returned", "archived", "checklist_passport_received", "photo_received", "forms_received", "other_documents_received", "last_result_received");
+
+    public static String cleanHeader(String v) { return Util.nz(v).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
+
+    /** Guesses which column holds which detail: field -> column index. */
+    public static Map<String, Integer> detectColumns(List<String> headers) {
+        Map<String, Integer> mapping = new LinkedHashMap<>();
+        for (int i = 0; i < headers.size(); i++) {
+            String key = cleanHeader(headers.get(i));
+            for (Map.Entry<String, Set<String>> e : HEADERS.entrySet())
+                if (e.getValue().contains(key)) { mapping.put(e.getKey(), i); break; }
+        }
+        return mapping;
+    }
+
+    public static String get(Student s, String f) {
+        return switch (f) {
+            case "name" -> s.name; case "student_id" -> s.studentId; case "country" -> s.country; case "email" -> s.email;
+            case "phone" -> s.phone; case "visa_expiry" -> s.visaExpiry; case "passport_number" -> s.passportNumber;
+            case "passport_expiry" -> s.passportExpiry; case "study_status" -> s.studyStatus; case "home_address" -> s.homeAddress;
+            case "notes" -> s.notes; default -> "";
+        };
+    }
+
+    public static void set(Student s, String f, String v) {
+        switch (f) {
+            case "name" -> s.name = v; case "student_id" -> s.studentId = v; case "country" -> s.country = v; case "email" -> s.email = v;
+            case "phone" -> s.phone = v; case "visa_expiry" -> s.visaExpiry = v; case "passport_number" -> s.passportNumber = v;
+            case "passport_expiry" -> s.passportExpiry = v; case "study_status" -> s.studyStatus = v; case "home_address" -> s.homeAddress = v;
+            case "notes" -> s.notes = v; default -> { }
+        }
+    }
+
+    private static boolean yes(String raw) { return Set.of("yes", "y", "true", "1", "sent", "complete", "completed").contains(raw.toLowerCase(Locale.ROOT)); }
+
+    public static Student normalizeRow(List<String> values, Map<String, Integer> mapping) {
+        Student s = new Student();
+        s.studyStatus = "";
+        s.renewalStatus = "";
+        for (Map.Entry<String, Integer> e : mapping.entrySet()) {
+            String field = e.getKey();
+            int idx = e.getValue();
+            String raw = idx >= 0 && idx < values.size() && values.get(idx) != null ? values.get(idx).trim() : "";
+            if (field.endsWith("expiry") || field.equals("email_sent_date")) {
+                String d = Util.parseDate(raw);
+                switch (field) {
+                    case "visa_expiry" -> s.visaExpiry = d; case "passport_expiry" -> s.passportExpiry = d;
+                    default -> s.emailSentDate = d;
+                }
+            } else if (field.equals("study_status")) {
+                String n = raw.toLowerCase(Locale.ROOT);
+                s.studyStatus = List.of("studying", "study", "active").contains(n) ? "Studying" : List.of("defer", "deferred", "on deferment").contains(n) ? "Defer" : List.of("completed", "complete", "graduated", "finished").contains(n) ? "Completed" : List.of("quitted", "quit", "withdrawn", "left", "dropped out", "discontinued").contains(n) ? "Quitted" : "";
+            } else if (BOOLEAN_FIELDS.contains(field)) {
+                boolean b = yes(raw);
+                switch (field) {
+                    case "email_sent" -> s.emailSent = b; case "documents_received" -> s.documentsReceived = b;
+                    case "passport_received" -> s.passportReceived = b; case "application_submitted" -> s.applicationSubmitted = b;
+                    case "renewal_complete" -> s.renewalComplete = b; case "passport_returned" -> s.passportReturned = b;
+                    case "archived" -> s.archived = b; case "checklist_passport_received" -> s.checklistPassportReceived = b;
+                    case "photo_received" -> s.photoReceived = b; case "forms_received" -> s.formsReceived = b;
+                    case "other_documents_received" -> s.otherDocumentsReceived = b; default -> s.lastResultReceived = b;
+                }
+            } else if (field.equals("renewal_status")) {
+                s.renewalStatus = switch (raw.toLowerCase(Locale.ROOT)) {
+                    case "not yet", "not due", "not due yet" -> "Not yet";
+                    case "waiting for documents", "waiting for docs" -> "Waiting for documents";
+                    case "collected", "documents collected" -> "Collected";
+                    case "submitted to emgs", "submitted" -> "Submitted to EMGS";
+                    case "done", "renewal complete", "complete" -> "Done";
+                    default -> "";
+                };
+            } else if (field.equals("custom_missing_documents")) s.customMissingDocuments = raw;
+            else set(s, field, raw);
+        }
+        if (!s.renewalStatus.isEmpty()) s.applyStatusFlags(s.renewalStatus);
+        else s.renewalStatus = s.renewalComplete ? "Done" : s.applicationSubmitted ? "Submitted to EMGS" : s.documentsReceived && s.passportReceived ? "Collected" : "Not yet";
+        return s;
+    }
+
+    public static String identity(String name, String visa, String passport) {
+        return Util.norm(name) + "|" + Util.parseDate(visa) + "|" + Util.norm(passport).replace(" ", "");
+    }
+
+    public static Student findExisting(Student st, List<Student> records) {
+        String sid = Util.norm(st.studentId);
+        if (!sid.isEmpty()) for (Student r : records) if (Util.norm(r.studentId).equals(sid)) return r;
+        String name = Util.norm(st.name);
+        if (name.isEmpty()) return null;
+        List<Student> sameName = new ArrayList<>();
+        for (Student r : records) if (Util.norm(r.name).equals(name)) sameName.add(r);
+        String passport = Util.norm(st.passportNumber).replace(" ", "");
+        if (!passport.isEmpty()) {
+            List<Student> hits = new ArrayList<>();
+            for (Student r : sameName) if (Util.norm(r.passportNumber).replace(" ", "").equals(passport)) hits.add(r);
+            if (hits.size() == 1) return hits.get(0);
+        }
+        if (sameName.size() == 1) {
+            Student o = sameName.get(0);
+            String op = Util.norm(o.passportNumber).replace(" ", ""), oid = Util.norm(o.studentId);
+            if ((passport.isEmpty() || op.isEmpty() || passport.equals(op)) && (sid.isEmpty() || oid.isEmpty() || sid.equals(oid))) return o;
+        }
+        return null;
+    }
+
+    /** field -> {old, new} for details the file has a different value for. */
+    public static Map<String, String[]> changes(Student st, Student record) {
+        Map<String, String[]> out = new LinkedHashMap<>();
+        for (String f : PROFILE_FIELDS) {
+            String n = Util.nz(get(st, f)).trim(), o = Util.nz(get(record, f)).trim();
+            if (!n.isEmpty() && !n.equals(o)) out.put(f, new String[]{o, n});
+        }
+        return out;
+    }
+
+    public static final class Item {
+        public Student student;
+        public String status;
+        public List<String> missing = new ArrayList<>(), invalid = new ArrayList<>();
+        public Student match;
+        public Map<String, String[]> changes = new LinkedHashMap<>();
+    }
+
+    public static List<Item> preview(List<List<String>> rows, Map<String, Integer> mapping, boolean updateExisting, List<Student> records) {
+        if (rows.size() < 2) throw new IllegalArgumentException("I couldn't find a table with a header row and student data.");
+        List<Student> mapped = new ArrayList<>();
+        for (List<String> row : rows.subList(1, rows.size())) {
+            Student s = normalizeRow(row, mapping);
+            if (!s.name.isEmpty() || !s.email.isEmpty()) mapped.add(s);
+        }
+        if (mapped.isEmpty()) throw new IllegalArgumentException("No student rows found. Include a Name or Student column and a Visa Expiry column.");
+        Set<String> known = new HashSet<>();
+        for (Student r : records) known.add(identity(r.name, r.visaExpiry, r.passportNumber));
+        List<Item> out = new ArrayList<>();
+        for (Student st : mapped) {
+            Item it = new Item();
+            it.student = st;
+            if (st.name.isEmpty()) it.missing.add("Name");
+            if (st.visaExpiry.isEmpty()) it.missing.add("Visa expiry");
+            else if (Util.asDate(st.visaExpiry) == null) it.invalid.add("Visa expiry is invalid");
+            if (!st.passportExpiry.isEmpty() && Util.asDate(st.passportExpiry) == null) it.invalid.add("Passport expiry is invalid");
+            Student match = updateExisting && !st.name.isEmpty() ? findExisting(st, records) : null;
+            if (!it.invalid.isEmpty()) it.status = "Invalid date";
+            else if (match != null) {
+                it.match = match;
+                it.changes = changes(st, match);
+                it.status = it.changes.isEmpty() ? "Duplicate" : "Update";
+            } else {
+                String id = identity(st.name, st.visaExpiry, st.passportNumber);
+                boolean dup = known.contains(id);
+                if (!dup) known.add(id);
+                it.status = dup ? "Duplicate" : (!it.missing.isEmpty() ? "Incomplete" : "New");
+            }
+            out.add(it);
+        }
+        return out;
+    }
+
+    public record Result(int added, int updated, int skipped) {}
+
+    /** Saves the chosen rows. The undo list is filled so the whole import can be undone. */
+    public static Result apply(Store store, List<Item> preview, boolean includeIncomplete, List<Store.UndoItem> undo) {
+        Set<String> known = new HashSet<>();
+        for (Student r : store.all()) known.add(identity(r.name, r.visaExpiry, r.passportNumber));
+        int added = 0, skipped = 0, updated = 0;
+        for (Item it : preview) {
+            boolean take = it.status.equals("New") || (includeIncomplete && it.status.equals("Incomplete") && !it.student.name.isEmpty());
+            if (!take) continue;
+            String id = identity(it.student.name, it.student.visaExpiry, it.student.passportNumber);
+            if (known.contains(id)) { skipped++; continue; }
+            Student s = store.add(it.student);
+            if (s.studyStatus.isEmpty()) s.studyStatus = "";
+            store.record(s, "Record imported", "", "Imported from file");
+            undo.add(new Store.UndoItem(s.id, null));
+            known.add(id);
+            added++;
+        }
+        for (Item it : preview) {
+            if (!it.status.equals("Update")) continue;
+            Student rec = store.find(it.match.id);
+            if (rec == null) continue;
+            Student before = rec.copy();
+            for (Map.Entry<String, String[]> c : it.changes.entrySet()) set(rec, c.getKey(), c.getValue()[1]);
+            for (Map.Entry<String, String[]> c : it.changes.entrySet()) store.record(rec, PROFILE_LABELS.get(c.getKey()), c.getValue()[0], c.getValue()[1]);
+            undo.add(new Store.UndoItem(rec.id, before));
+            updated++;
+        }
+        store.save();
+        return new Result(added, updated, skipped);
+    }
+}

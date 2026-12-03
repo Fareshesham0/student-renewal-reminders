@@ -1,0 +1,22 @@
+# build output
+build/
+dist/
+build_log.txt
+*.class
+*.jar
+
+# NEVER commit student data
+*.json
+*.xlsx
+*.xls
+*.csv
+*.docx
+*.pdf
+renewal_*
+!assets/**
+
+# editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,59 @@
+STUDENT RENEWAL REMINDERS  -  START HERE
+=========================================
+
+What is in this folder
+  build.bat      Double-click to build the app and the Setup file.
+  assets\        The app logo (logo.png, logo.ico).
+  src\rr\        The program (Java). Open this folder in VS Code to read or change it.
+  .vscode\       VS Code settings so Run and Build work with one click.
+
+TO GET THE SETUP FILE (one time)
+  1. Double-click build.bat.
+  2. If Java (JDK 21) or the WiX Toolset are missing, the script tries to install them
+     with Windows Package Manager (winget). Say yes if Windows asks.
+     Manual downloads if that fails:
+       Java JDK 21  : https://adoptium.net
+       WiX Toolset 3: https://github.com/wixtoolset/wix3/releases
+  3. When it says "All done", open the dist folder:
+       dist\setup\Student Renewal Reminders Setup.exe   <- run this to install the app
+       dist\Student Renewal Reminders\                  <- the app itself (runs without installing)
+  4. Run the Setup. It adds a Start menu entry and a desktop shortcut with the logo.
+
+TO RUN THE APP FROM VS CODE
+  Open this folder in VS Code (File > Open Folder), install the "Extension Pack for Java"
+  when VS Code offers it, then press F5.
+
+WHERE YOUR DATA IS
+  C:\Users\<you>\AppData\Roaming\StudentRenewalReminders
+  - renewal_data.json is your students, notes, history and settings.
+  - Automatic backups (renewal_auto_YYYYMMDD.json) are kept there too, 14 days by default.
+  - Installing a newer version keeps this data. Uninstalling does not delete it.
+  - The Setup contains no student data.
+
+MOVING YOUR STUDENTS FROM THE OLD PYTHON APP
+  In the old app use Export > Full list (Excel). In the new app click Import and choose
+  that file. Columns are matched for you and you can check the preview before importing.
+
+NOTES
+  - Windows may say "Windows protected your PC" because the app is not digitally signed.
+    Click More info, then Run anyway.
+  - Daily notifications: click "Enable daily notifications" in the app (09:00 every day).
+
+WHAT'S NEW IN 3.0
+  - Next renewal button: when a student gets a new visa, tick them and click Next renewal, type the new visa expiry, and tracking starts again (archived students are restored, undo is available).
+  - Study status now has Completed and Quitted. They stay in the lists, filters and PDF.
+  - Follow-ups were removed from the whole app.
+  - Remove and Bulk actions work on all ticked students, with Undo.
+  - The how-to guide opens on the first run only; the Due today list then shows once a day.
+  - The PDF has no student limit and shows study status.
+  - Dashboard > Export PDF: a clean A4 landscape PDF (summary page + next visa expiries) to present to your boss.
+
+IN 2.9
+  - "Due today" list opens once a day when you open the app (visa emails, follow-ups,
+    visas expired or expiring within 30 days, and students ready to start).
+  - "Start due renewals" button: moves "Not yet" students whose reminder date arrived to "Waiting for documents".
+  - Visa dates that are expired or within 30 days show a red ▲ in the list. New filter: "Visa expiring (30 days)".
+  - Automatic backup can also copy to a second folder (USB / OneDrive).
+  - Reports: new sheets "Country by progress" and "Not yet (upcoming)".
+  - Search also looks in notes, activity notes and history.
+  - Daily notification fixed for folder names with spaces.

@@ -1,0 +1,173 @@
+package rr;
+
+import java.time.*;
+import java.time.format.*;
+import java.util.*;
+import java.util.regex.*;
+
+/** Shared constants and small helpers (dates, countries, missing documents). */
+public final class Util {
+    private Util() {}
+
+    public static final String[] MONTHS = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+    public static final String[] STUDY_STATUSES = {"Studying", "Defer", "Completed", "Quitted"};
+    public static final String[] RENEWAL_STATUSES = {"Not yet", "Waiting for documents", "Collected", "Submitted to EMGS", "Done"};
+    public static final int PASSPORT_WARNING_DAYS = 183;
+    public static final Locale EN = Locale.ENGLISH;
+    private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("dd MMM yyyy", EN);
+    private static final DateTimeFormatter LONG = DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", EN);
+
+    public static String fmt(LocalDate d) { return d == null ? "" : d.format(SHORT); }
+    public static String fmtLong(LocalDate d) { return d.format(LONG); }
+    public static String plural(int n, String word) { return n + " " + word + (n == 1 ? "" : "s"); }
+    public static String lower(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT); }
+    public static String norm(String s) { return s == null ? "" : s.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT); }
+    public static String nz(String s) { return s == null ? "" : s; }
+
+    public static LocalDate asDate(String v) {
+        try { return v == null || v.isBlank() ? null : LocalDate.parse(v.trim()); } catch (DateTimeException e) { return null; }
+    }
+
+    private static final String[] DATE_FORMATS = {"uuuu-M-d", "d/M/uuuu", "M/d/uuuu", "d-M-uuuu", "M-d-uuuu", "d MMM uuuu", "MMM d, uuuu", "MMMM d, uuuu", "d MMMM uuuu"};
+
+    /** Turns many date spellings (and Excel serial numbers) into yyyy-MM-dd. Unknown text is returned unchanged. */
+    public static String parseDate(String value) {
+        if (value == null || value.isBlank()) return "";
+        String s = value.trim();
+        if (s.matches("\\d+(\\.\\d+)?")) {
+            try {
+                double serial = Double.parseDouble(s);
+                if (serial > 20000 && serial < 80000) return LocalDate.of(1899, 12, 30).plusDays((long) serial).toString();
+            } catch (NumberFormatException ignored) { }
+        }
+        if (s.length() > 10 && s.matches("\\d{4}-\\d{2}-\\d{2}[T ].*")) s = s.substring(0, 10);
+        for (String f : DATE_FORMATS) {
+            try {
+                DateTimeFormatter df = new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(f).toFormatter(EN).withResolverStyle(ResolverStyle.STRICT);
+                return LocalDate.parse(s.replace("Sept", "Sep"), df).toString();
+            } catch (DateTimeException ignored) { }
+        }
+        return s;
+    }
+
+    public static LocalDate reminderDate(String visa, int monthsBefore) {
+        LocalDate d = asDate(visa);
+        if (d == null) return null;
+        return d.minusMonths(Math.max(0, Math.min(24, monthsBefore)));
+    }
+
+    public static List<String> splitItems(String text) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (String p : nz(text).split("[,\\n;]")) if (!p.trim().isEmpty()) out.add(p.trim());
+        return new ArrayList<>(out);
+    }
+
+    public static List<String> missingDocuments(Student s) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        if (!s.checklistPassportReceived) out.add("Passport");
+        if (!s.photoReceived) out.add("Visa copy");
+        if (!s.formsReceived) out.add("Attendance slip");
+        if (!s.lastResultReceived) out.add("Last result");
+        if (!s.otherDocumentsReceived) out.add("Other required documents");
+        out.addAll(splitItems(s.customMissingDocuments));
+        return new ArrayList<>(out);
+    }
+
+    /** Students still to chase for documents: not "Not yet", and not already submitted or done. */
+    /** Students who finished their studies or left: they no longer need visa reminders. */
+    public static boolean finished(Student s) { return "Completed".equals(s.studyStatus) || "Quitted".equals(s.studyStatus); }
+
+    public static boolean hasMissingDocuments(Student s) {
+        return !finished(s) && !"Not yet".equals(s.renewalStatus) && !"Submitted to EMGS".equals(s.renewalStatus) && !"Done".equals(s.renewalStatus) && !missingDocuments(s).isEmpty();
+    }
+
+    public static boolean emailDue(Student s, int months, LocalDate today) {
+        LocalDate due = reminderDate(s.visaExpiry, months);
+        return !s.emailSent && !s.archived && !finished(s) && !"Done".equals(s.renewalStatus) && due != null && !due.isAfter(today);
+    }
+
+    /** Visa has already expired or expires within 30 days and the renewal is not finished. */
+    public static boolean visaSoon(Student s, LocalDate today) {
+        LocalDate e = asDate(s.visaExpiry);
+        return e != null && !s.archived && !finished(s) && !"Done".equals(s.renewalStatus) && !e.isAfter(today.plusDays(30));
+    }
+
+    /** A "Not yet" student whose visa reminder date has arrived, so their renewal can start. */
+    public static boolean readyToStart(Student s, int months, LocalDate today) {
+        LocalDate due = reminderDate(s.visaExpiry, months);
+        return !s.archived && !finished(s) && "Not yet".equals(s.renewalStatus) && due != null && !due.isAfter(today);
+    }
+
+    public static boolean passportSoon(Student s, LocalDate today) {
+        LocalDate p = asDate(s.passportExpiry);
+        return p != null && !finished(s) && !p.isAfter(today.plusDays(PASSPORT_WARNING_DAYS));
+    }
+
+    // ---- countries ----
+    public record CountryCount(String label, int count) {}
+
+    public static String cleanCountry(String v) { return nz(v).replaceAll("\\s+", " ").trim(); }
+
+    private static String titleCase(String s) {
+        StringBuilder sb = new StringBuilder();
+        boolean up = true;
+        for (char c : s.toCharArray()) {
+            sb.append(up ? Character.toUpperCase(c) : Character.toLowerCase(c));
+            up = !Character.isLetter(c);
+        }
+        return sb.toString();
+    }
+
+    /** Groups countries ignoring case and extra spaces: biggest first, "Not set" last. */
+    public static List<CountryCount> countryCounts(Collection<String> values) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<String, Map<String, Integer>> spellings = new HashMap<>();
+        for (String v : values) {
+            String text = cleanCountry(v);
+            String key = text.toLowerCase(Locale.ROOT);
+            counts.merge(key, 1, Integer::sum);
+            if (!text.isEmpty()) spellings.computeIfAbsent(key, k -> new LinkedHashMap<>()).merge(text, 1, Integer::sum);
+        }
+        List<CountryCount> out = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            String label;
+            if (!e.getKey().isEmpty()) {
+                label = Collections.max(spellings.get(e.getKey()).entrySet(), Map.Entry.comparingByValue()).getKey();
+                if (label.equals(label.toLowerCase(Locale.ROOT))) label = titleCase(label);
+            } else label = "Not set";
+            out.add(new CountryCount(label, e.getValue()));
+        }
+        out.sort(Comparator.comparing((CountryCount c) -> c.label().equals("Not set")).thenComparing(c -> -c.count()).thenComparing(c -> c.label().toLowerCase(Locale.ROOT)));
+        return out;
+    }
+
+    public static String csvEscape(String s) {
+        if (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) return "\"" + s.replace("\"", "\"\"") + "\"";
+        return s;
+    }
+
+    public static List<List<String>> parseCsv(String text) {
+        if (text.startsWith("﻿")) text = text.substring(1);
+        List<List<String>> rows = new ArrayList<>();
+        List<String> row = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (quoted) {
+                if (c == '"') {
+                    if (i + 1 < text.length() && text.charAt(i + 1) == '"') { cell.append('"'); i++; } else quoted = false;
+                } else cell.append(c);
+            } else if (c == '"') quoted = true;
+            else if (c == ',') { row.add(cell.toString()); cell.setLength(0); }
+            else if (c == '\n' || c == '\r') {
+                if (c == '\r' && i + 1 < text.length() && text.charAt(i + 1) == '\n') i++;
+                row.add(cell.toString()); cell.setLength(0);
+                if (!(row.size() == 1 && row.get(0).isEmpty())) rows.add(row);
+                row = new ArrayList<>();
+            } else cell.append(c);
+        }
+        if (cell.length() > 0 || !row.isEmpty()) { row.add(cell.toString()); rows.add(row); }
+        return rows;
+    }
+}

@@ -58,16 +58,18 @@ if errorlevel 1 goto :fail
 rem ---------- 3. Make the app folder (runs without installing) ----------
 taskkill /f /im "%APPNAME%.exe" >nul 2>&1
 timeout /t 2 /nobreak >nul
+set "OUT=dist"
 if exist dist rmdir /s /q dist
 if exist dist (
+    set "OUT=dist_new_%RANDOM%"
     echo.
-    echo The old app is still open or locked. Close "%APPNAME%" ^(check the taskbar and Task Manager^), then run build.bat again.
-    goto :fail
+    echo The old dist folder is locked by another program, so the new app is built in a new folder next to it, named dist_new_ plus a number.
+    echo You can delete the old dist folder later, after restarting Windows.
 )
-jpackage --type app-image --name "%APPNAME%" --app-version %APPVER% --input build\input --main-jar RenewalReminder.jar --main-class rr.Main --icon assets\logo.ico --dest dist --java-options "-Dfile.encoding=UTF-8"
+jpackage --type app-image --name "%APPNAME%" --app-version %APPVER% --input build\input --main-jar RenewalReminder.jar --main-class rr.Main --icon assets\logo.ico --dest "%OUT%" --java-options "-Dfile.encoding=UTF-8"
 if errorlevel 1 goto :fail
 echo.
-echo App folder ready:  dist\%APPNAME%\%APPNAME%.exe
+echo App folder ready:  %OUT%\%APPNAME%\%APPNAME%.exe
 
 rem ---------- 4. Make Setup.exe (needs WiX Toolset 3) ----------
 call :findwix
@@ -88,12 +90,12 @@ goto :done
 
 :makesetup
 set "PATH=%WIX_BIN%;%PATH%"
-mkdir dist\setup
-jpackage --type exe --name "%APPNAME%" --app-version %APPVER% --app-image "dist\%APPNAME%" --dest dist\setup --win-menu --win-shortcut --win-per-user-install --win-dir-chooser --win-menu-group "%APPNAME%" --vendor "Student Renewal Reminders" --description "Track international student visa renewals and reminder emails"
+mkdir "%OUT%\setup"
+jpackage --type exe --name "%APPNAME%" --app-version %APPVER% --app-image "%OUT%\%APPNAME%" --dest "%OUT%\setup" --win-menu --win-shortcut --win-per-user-install --win-dir-chooser --win-menu-group "%APPNAME%" --vendor "Student Renewal Reminders" --description "Track international student visa renewals and reminder emails"
 if errorlevel 1 goto :fail
-if exist "dist\setup\%APPNAME%-%APPVER%.exe" ren "dist\setup\%APPNAME%-%APPVER%.exe" "%APPNAME% Setup.exe"
+if exist "%OUT%\setup\%APPNAME%-%APPVER%.exe" ren "%OUT%\setup\%APPNAME%-%APPVER%.exe" "%APPNAME% Setup.exe"
 echo.
-echo Setup file ready:  dist\setup\%APPNAME% Setup.exe
+echo Setup file ready:  %OUT%\setup\%APPNAME% Setup.exe
 
 :done
 echo.

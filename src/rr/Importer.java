@@ -159,12 +159,7 @@ public final class Importer {
                 };
             } else if (field.equals("intake_admission") || field.equals("intake_semester")) {
                 // Excel stores dates as serial numbers (45931 = 1 Jul 2026): show them as a date, keep other text as written
-                String shown = raw;
-                if (raw.matches("\\d{5}(\\.\\d+)?")) {
-                    String d = Util.parseDate(raw);
-                    java.time.LocalDate ld = Util.asDate(d);
-                    if (ld != null) shown = ld.getDayOfMonth() + " " + Util.MONTHS[ld.getMonthValue() - 1].substring(0, 3) + " " + ld.getYear();
-                }
+                String shown = Util.excelDateText(raw);
                 if (field.equals("intake_admission")) s.intakeAdmission = shown; else s.intakeSemester = shown;
             } else if (field.equals("gender")) {
                 String g = raw.toLowerCase(Locale.ROOT);

@@ -14,6 +14,13 @@ public final class Util {
     public static final String[] GENDERS = {"", "Female", "Male"};
     public static final String[] MODES = {"", "By Research", "Other"};
 
+    /** An Excel date number such as 45931 becomes "1 Jul 2026". Any other text is returned unchanged. */
+    public static String excelDateText(String v) {
+        if (v == null || !v.trim().matches("\\d{5}(\\.\\d+)?")) return v == null ? "" : v;
+        LocalDate d = asDate(parseDate(v.trim()));
+        return d == null ? v : d.getDayOfMonth() + " " + MONTHS[d.getMonthValue() - 1].substring(0, 3) + " " + d.getYear();
+    }
+
     /** Matches a typed or old study status to the current list ("" when unknown). */
     public static String migrateStudyStatus(String v) {
         String n = v == null ? "" : v.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");

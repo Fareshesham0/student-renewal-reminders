@@ -101,6 +101,8 @@ public final class Student {
         // older saves: one address line goes into "Address 1"; old study status names become the new ones
         if (s.address1.isEmpty() && s.address2.isEmpty() && s.city.isEmpty() && s.state.isEmpty() && s.postcode.isEmpty()) s.address1 = s.homeAddress;
         s.homeAddress = "";
+        s.intakeAdmission = Util.excelDateText(s.intakeAdmission);   // earlier imports saved Excel's date number (45931)
+        s.intakeSemester = Util.excelDateText(s.intakeSemester);
         s.studyStatus = Util.migrateStudyStatus(s.studyStatus);
         return s;
     }

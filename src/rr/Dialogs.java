@@ -81,12 +81,11 @@ public final class Dialogs extends DataDialogs {
                 st.add(t);
                 st.record(t, "Record created", "", "Student added");
             }
-            boolean auto = app.maybeAutoArchive(t);
             st.save();
             app.setUndo(before != null ? List.of(new Store.UndoItem(t.id, before)) : List.of(new Store.UndoItem(t.id, null)));
             d.dispose();
             app.refresh();
-            app.showSaved(auto ? "Renewal done — student auto-archived" : "Saved");
+            app.showSaved("Saved");
         };
         Dashboard.ScrollPanel holder = new Dashboard.ScrollPanel();
         holder.setLayout(new BorderLayout());
@@ -235,7 +234,6 @@ public final class Dialogs extends DataDialogs {
         JButton applyStatus = Ui.button("Apply status to selected", () -> {
             String target = (String) status.getSelectedItem();
             List<Store.UndoItem> undo = new ArrayList<>();
-            int auto = 0;
             for (Student s0 : chosen) {
                 Student s = st.find(s0.id);
                 if (s == null) continue;
@@ -243,10 +241,9 @@ public final class Dialogs extends DataDialogs {
                 String old = s.renewalStatus;
                 s.applyStatusFlags(target);
                 st.record(s, "Renewal status", old, target);
-                if (app.maybeAutoArchive(s)) auto++;
             }
             app.setUndo(undo); st.save(); d.dispose(); app.refresh();
-            app.showSaved("Renewal status updated · undo is available" + (auto > 0 ? " · " + auto + " student(s) auto-archived" : ""));
+            app.showSaved("Renewal status updated · undo is available");
         });
         JButton markSent = Ui.button("Mark email sent for " + unsent.size() + " not-yet-sent student(s)", () -> {
             List<Store.UndoItem> undo = new ArrayList<>();

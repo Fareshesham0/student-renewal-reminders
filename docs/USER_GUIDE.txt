@@ -40,6 +40,7 @@ NOTES
   - Daily notifications: click "Enable daily notifications" in the app (09:00 every day).
 
 WHAT'S NEW IN 3.0
+  - Students are no longer archived automatically when a renewal is Done; archive them by hand if you want.
   - Next renewal button: when a student gets a new visa, tick them and click Next renewal, type the new visa expiry, and tracking starts again (archived students are restored, undo is available).
   - Study status now has Completed and Quitted. They stay in the lists, filters and PDF.
   - Follow-ups were removed from the whole app.

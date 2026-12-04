@@ -657,16 +657,6 @@ public final class App {
         showSaved("Change undone");
     }
 
-    /** Auto-archive when the renewal is Done AND the passport was returned. */
-    public boolean maybeAutoArchive(Student s) {
-        if (s.renewalStatus.equals("Done") && s.passportReturned && !s.archived && !Util.finished(s)) {
-            s.archived = true;
-            store.record(s, "Archive status", "Active", "Auto-archived (renewal done + passport returned)");
-            return true;
-        }
-        return false;
-    }
-
     /** A cell edited straight in the list (study status, passport returned, renewal progress). */
     void saveInlineEdit(Student s, String key, String value) {
         Student before = s.copy();
@@ -677,12 +667,11 @@ public final class App {
             default -> { label = "Renewal status"; old = before.renewalStatus; if (Arrays.asList(Util.RENEWAL_STATUSES).contains(value)) s.applyStatusFlags(value); }
         }
         store.record(s, label, old, now);
-        boolean auto = maybeAutoArchive(s);
         store.save();
         setUndo(before);
         SwingUtilities.invokeLater(() -> {
             refresh();
-            showSaved(auto ? "Renewal done — student auto-archived" : "Saved");
+            showSaved("Saved");
         });
     }
 

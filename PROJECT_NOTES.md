@@ -14,12 +14,12 @@ Replaces the old Python app (RenewalReminder v2.6/v2.7 .py). Same look and featu
 
 ## Decisions to keep
 - No startup PIN, no shared database (one person, shares Excel), no WhatsApp, no email attachments yet.
-- Auto-archive = renewal Done + passport returned. Only passport expiry is tracked (no insurance / programme end date).
+- No auto-archive: a student whose renewal is Done stays in the list so "Next renewal" can start the next cycle. Archiving is manual only. Only passport expiry is tracked (no insurance / programme end date).
 - Version number never shown in the app UI (only in file names and a first-line comment). Each version gets its own folder: Student Renewal Reminders 3.0, 3.1, .
 - Dates and the 12-month chart follow each computer's clock; the app refreshes when the day changes.
 - Renewal status order: Not yet, Waiting for documents, Collected, Submitted to EMGS, Done. "Not yet" students are not counted as missing documents.
 - Follow-ups were removed completely (the office does not do them): no card, filter, column, form field, email template or stored date. Old follow-up data is dropped the next time the file is saved. A saved "Follow-up" email template from the old built-in set is hidden automatically.
-- Study status: Studying, Defer, Completed, Quitted. Completed and Quitted ("finished") students stay in lists, filters and the PDF (even if archived) but never count as emails due, missing documents, passports expiring or ready to start. Auto-archive skips them.
+- Study status: Studying, Defer, Completed, Quitted. Completed and Quitted ("finished") students stay in lists, filters and the PDF (even if archived) but never count as emails due, missing documents, passports expiring or ready to start.
 - Filters "All students", "Completed", "Quitted" include archived students; other views hide archived; "Archived students" shows only archived. There is no "Done (archived)" filter.
 - "Next renewal" button (Students group): for ticked or selected students (archived ones too) it asks for the new visa expiry (must be later than the current one), then resets progress to "Not yet", documents, passport returned and email sent, restores archived students, writes history lines and offers one Undo. Completed/Quitted students are skipped.
 - Remove and Bulk actions work on all ticked rows (one confirm, one Undo).

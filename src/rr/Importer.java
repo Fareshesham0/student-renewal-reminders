@@ -226,7 +226,6 @@ public final class Importer {
             Item it = new Item();
             it.student = st;
             if (st.name.isEmpty()) it.missing.add("Name");
-            if (st.visaExpiry.isEmpty()) it.missing.add("Visa expiry");
             Student match = updateExisting && !st.name.isEmpty() ? findExisting(st, records) : null;
             if (!it.invalid.isEmpty()) it.status = "Invalid date";
             else if (match != null) {

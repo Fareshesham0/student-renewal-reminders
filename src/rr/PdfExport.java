@@ -74,7 +74,7 @@ public final class PdfExport {
             for (Student s : listed) {
                 LocalDate e = Util.asDate(s.visaExpiry);
                 boolean done = s.renewalStatus.equals("Done"), fin = Util.finished(s);
-                if (e != null && !done && !s.archived) for (int[] mm : months) if (mm[0] == e.getYear() && mm[1] == e.getMonthValue()) { mm[2]++; monthTotal++; }
+                if (e != null && !done && !fin && !s.archived) for (int[] mm : months) if (mm[0] == e.getYear() && mm[1] == e.getMonthValue()) { mm[2]++; monthTotal++; }
                 if (done && !fin) continue;                       // finished renewals are not listed
                 if (!fin && e == null) continue;                        // no visa date to show
                 ups.add(new Up(e, s.name, Util.cleanCountry(s.country), s.renewalStatus, s.studyStatus.isEmpty() ? "In Study" : s.studyStatus));

@@ -229,7 +229,7 @@ public final class Dashboard extends JPanel {
         int total = 0;
         for (Student s : active) {
             LocalDate e = Util.asDate(s.visaExpiry);
-            if (e == null || s.renewalStatus.equals("Done")) continue;
+            if (e == null || s.renewalStatus.equals("Done") || Util.finished(s)) continue;
             for (int[] mm : months) if (mm[0] == e.getYear() && mm[1] == e.getMonthValue()) { mm[2]++; total++; }
         }
         monthChart.setData(months);
@@ -240,7 +240,7 @@ public final class Dashboard extends JPanel {
         List<Up> ups = new ArrayList<>();
         for (Student s : active) {
             LocalDate e = Util.asDate(s.visaExpiry);
-            if (e != null && !e.isBefore(today) && !s.renewalStatus.equals("Done")) ups.add(new Up(e, s.name, Util.cleanCountry(s.country)));
+            if (e != null && !e.isBefore(today) && !s.renewalStatus.equals("Done") && !Util.finished(s)) ups.add(new Up(e, s.name, Util.cleanCountry(s.country)));
         }
         ups.sort(Comparator.comparing(Up::d).thenComparing(u -> Util.lower(u.name())));
         upcomingList.removeAll();

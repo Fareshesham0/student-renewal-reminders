@@ -208,6 +208,13 @@ public final class Dialogs extends DataDialogs {
         JTextArea extra = Ui.area(r.customMissingDocuments, 4, 40);
         JPanel c = Ui.vbox();
         Ui.addAll(c, Ui.title("Select what is still missing for " + r.name + ".", 15f), Ui.gap(8));
+        JPanel quick = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        quick.setOpaque(false);
+        quick.add(Ui.button("Uncheck all", () -> { for (JCheckBox b : boxes) b.setSelected(false); }));
+        quick.add(Box.createHorizontalStrut(8));
+        quick.add(Ui.button("Check all", () -> { for (JCheckBox b : boxes) b.setSelected(true); }));
+        quick.setAlignmentX(Component.LEFT_ALIGNMENT);
+        Ui.addAll(c, quick, Ui.gap(8));
         for (JCheckBox b : boxes) Ui.addAll(c, b);
         Ui.addAll(c, Ui.gap(10), Ui.label("Additional missing items (separate names with commas or new lines)", Font.PLAIN, 12f, TEXT), Ui.gap(4), Ui.scroll(extra));
         Ui.dialogBody(d, c, Ui.button("Cancel", d::dispose), Ui.button("Save missing documents", Ui.Kind.PRIMARY, () -> {

@@ -10,7 +10,26 @@ public final class Util {
     private Util() {}
 
     public static final String[] MONTHS = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
-    public static final String[] STUDY_STATUSES = {"Studying", "Defer", "Completed", "Quitted"};
+    public static final String[] STUDY_STATUSES = {"In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted"};
+    public static final String[] GENDERS = {"", "Female", "Male"};
+    public static final String[] MODES = {"", "By Research", "Other"};
+
+    /** Matches a typed or old study status to the current list ("" when unknown). */
+    public static String migrateStudyStatus(String v) {
+        String n = v == null ? "" : v.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        if (n.isEmpty()) return "";
+        for (String s : STUDY_STATUSES) if (s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "").equals(n)) return s;
+        return switch (n) {
+            case "studying", "study", "active", "instudy" -> "In Study";
+            case "defer", "deferred", "ondeferment", "defernonmc", "nonmc" -> "Defer (NonMC)";
+            case "deferunreg", "unreg", "deferredunreg" -> "Deferred (UnReg)";
+            case "viva", "vivapg" -> "VIVA (PG)";
+            case "extendedviva", "extendedvivapg" -> "Extended VIVA (PG)";
+            case "completed", "complete", "graduated", "finished", "studycomplete" -> "Study Completed";
+            case "quit", "withdrawn", "left", "droppedout", "discontinued" -> "Quitted";
+            default -> "";
+        };
+    }
     public static final String[] RENEWAL_STATUSES = {"Not yet", "Waiting for documents", "Collected", "Submitted to EMGS", "Done"};
     public static final int PASSPORT_WARNING_DAYS = 183;
     public static final Locale EN = Locale.ENGLISH;
@@ -75,7 +94,7 @@ public final class Util {
 
     /** Students still to chase for documents: not "Not yet", and not already submitted or done. */
     /** Students who finished their studies or left: they no longer need visa reminders. */
-    public static boolean finished(Student s) { return "Completed".equals(s.studyStatus) || "Quitted".equals(s.studyStatus); }
+    public static boolean finished(Student s) { return "Study Completed".equals(s.studyStatus) || "Quitted".equals(s.studyStatus); }
 
     public static boolean hasMissingDocuments(Student s) {
         return !finished(s) && !"Not yet".equals(s.renewalStatus) && !"Submitted to EMGS".equals(s.renewalStatus) && !"Done".equals(s.renewalStatus) && !missingDocuments(s).isEmpty();

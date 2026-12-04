@@ -33,14 +33,18 @@ public final class App {
 
     public static final String[] FILTERS;
     static {
-        List<String> f = new ArrayList<>(List.of("Today", "All students", "Studying", "Defer", "Completed", "Quitted", "Reminders due", "Upcoming reminders", "Not yet", "Waiting for documents", "Submitted to EMGS", "Passport not returned", "Missing documents", "Ready to submit", "Waiting for passport return", "Passport expiring (6 months)", "Visa expiring (30 days)", "Archived students"));
+        List<String> f = new ArrayList<>(List.of("Today", "All students", "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted", "Reminders due", "Upcoming reminders", "Not yet", "Waiting for documents", "Submitted to EMGS", "Passport not returned", "Missing documents", "Ready to submit", "Waiting for passport return", "Passport expiring (6 months)", "Visa expiring (30 days)", "Archived students"));
         for (String m : Util.MONTHS) f.add(m + " renewals");
         FILTERS = f.toArray(new String[0]);
     }
-    static final String[] KEYS = {"tick", "name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_expiry", "passport_returned", "documents", "missing_docs"};
-    static final String[] LABELS = {"□ #", "Student", "Student ID", "Country", "Study status", "Email", "Phone / ext", "Home address", "Visa expiry", "Email reminder", "Passport number", "Passport expiry", "Passport returned", "Renewal progress", "Missing documents"};
-    static final int[] WIDTHS = {76, 190, 125, 130, 130, 230, 115, 260, 120, 145, 160, 135, 130, 205, 260};
-    static final Map<String, String> SORTABLE = Map.of("name", "Student", "student_id", "Student ID", "study_status", "Study status", "visa", "Visa expiry", "documents", "Renewal progress");
+    static final String[] KEYS = {"tick", "name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_expiry", "passport_returned", "documents", "missing_docs", "personal_email", "gender", "intake_semester", "intake_admission", "programme", "mode"};
+    static final String[] LABELS = {"□ #", "Student", "Student ID", "Country", "Study status", "UniKL email", "HP number", "Home address", "Visa expiry", "Email reminder", "Passport number", "Passport expiry", "Passport returned", "Renewal progress", "Missing documents", "Personal email", "Gender", "Intake semester", "Intake admission", "Programme title", "Mode"};
+    static final int[] WIDTHS = {76, 190, 125, 130, 150, 230, 125, 280, 120, 145, 160, 135, 130, 205, 260, 220, 80, 120, 120, 260, 120};
+    static final Map<String, String> SORTABLE = Map.ofEntries(Map.entry("name", "Student"), Map.entry("student_id", "Student ID"), Map.entry("study_status", "Study status"),
+        Map.entry("visa", "Visa expiry"), Map.entry("documents", "Renewal progress"), Map.entry("country", "Country"), Map.entry("home_address", "Home address"),
+        Map.entry("email", "UniKL email"), Map.entry("personal_email", "Personal email"), Map.entry("gender", "Gender"), Map.entry("intake_semester", "Intake semester"),
+        Map.entry("intake_admission", "Intake admission"), Map.entry("programme", "Programme title"), Map.entry("mode", "Mode"), Map.entry("passport", "Passport number"),
+        Map.entry("passport_expiry", "Passport expiry"), Map.entry("phone", "HP number"));
     static final Set<String> EDITABLE = Set.of("study_status", "passport_returned", "documents");
 
     public App(Store store) {
@@ -164,7 +168,7 @@ public final class App {
 
         // quick filters and at a glance, side by side
         JPanel quickGroup = Ui.group("Quick filters");
-        for (String name : new String[]{"Studying", "Defer", "Waiting for documents", "Submitted to EMGS", "Passport not returned", "Missing documents"}) {
+        for (String name : new String[]{"In Study", "VIVA (PG)", "Waiting for documents", "Submitted to EMGS", "Passport not returned", "Missing documents"}) {
             JButton b = Ui.button(name, Ui.Kind.QUICK, () -> setQuickFilter(name));
             quickButtons.put(name, b);
             quickGroup.add(b);
@@ -264,6 +268,22 @@ public final class App {
                 out = numbered;
                 out.addAll(missing);
             }
+            case "passport_expiry" -> {
+                List<Student> dated = new ArrayList<>(), undated = new ArrayList<>();
+                for (Student s : out) (Util.asDate(s.passportExpiry) != null ? dated : undated).add(s);
+                Comparator<Student> cmp = Comparator.comparing(s -> Util.asDate(s.passportExpiry));
+                dated.sort(rev ? cmp.reversed() : cmp);
+                out = dated;
+                out.addAll(undated);
+            }
+            case "home_address", "country", "email", "personal_email", "gender", "intake_semester", "intake_admission", "programme", "mode", "passport", "phone" -> {
+                List<Student> filled = new ArrayList<>(), blank = new ArrayList<>();
+                for (Student s : out) (!sortText(s).isBlank() ? filled : blank).add(s);
+                Comparator<Student> cmp = (a, b) -> naturalCompare(sortText(a), sortText(b));
+                filled.sort(rev ? cmp.reversed() : cmp);
+                out = filled;
+                out.addAll(blank);
+            }
             case "name" -> {
                 List<Student> named = new ArrayList<>(), missing = new ArrayList<>();
                 for (Student s : out) (!Util.nz(s.name).isBlank() ? named : missing).add(s);
@@ -275,6 +295,17 @@ public final class App {
             default -> { }
         }
         return out;
+    }
+
+    /** Text used to sort the plain text columns. The address sorts by state, then city, then street. */
+    private String sortText(Student s) {
+        return switch (sortColumn) {
+            case "home_address" -> (Util.lower(s.state) + " " + Util.lower(s.city) + " " + Util.lower(s.address1) + " " + Util.lower(s.address2)).isBlank() ? Util.lower(s.fullAddress()) : Util.lower(s.state) + " " + Util.lower(s.city) + " " + Util.lower(s.address1) + " " + Util.lower(s.address2);
+            case "country" -> Util.lower(s.country); case "email" -> Util.lower(s.email); case "personal_email" -> Util.lower(s.personalEmail);
+            case "gender" -> s.gender; case "intake_semester" -> s.intakeSemester; case "intake_admission" -> s.intakeAdmission;
+            case "programme" -> Util.lower(s.programme); case "mode" -> Util.lower(s.mode); case "passport" -> s.passportNumber; case "phone" -> s.phone;
+            default -> "";
+        };
     }
 
     private static String[] reversed(String[] a) { String[] r = a.clone(); Collections.reverse(Arrays.asList(r)); return r; }
@@ -317,7 +348,7 @@ public final class App {
         if (exp != null) monthLabel = Util.MONTHS[exp.getMonthValue() - 1] + " renewals";
         if (!query.isEmpty()) {
             boolean hit = false;
-            for (String v : new String[]{s.studentId, s.name, s.email, s.phone, s.studyStatus, s.homeAddress, s.country, s.notes, s.passportNumber})
+            for (String v : new String[]{s.studentId, s.name, s.email, s.personalEmail, s.phone, s.studyStatus, s.fullAddress(), s.country, s.notes, s.passportNumber, s.programme, s.mode, s.gender, s.intakeSemester, s.intakeAdmission, s.visaExpiry, s.passportExpiry})
                 if (Util.lower(v).contains(query)) { hit = true; break; }
             if (!hit) for (Store.Note n : store.notesFor(s.id, false)) if (Util.lower(n.note()).contains(query)) { hit = true; break; }
             if (!hit) for (Store.History h : store.historyFor(s.id))
@@ -328,14 +359,11 @@ public final class App {
         else if (!countryFilter.equals("All countries") && !Util.cleanCountry(s.country).equalsIgnoreCase(Util.cleanCountry(countryFilter))) return false;
         if (mode.equals("Archived students") && !archived) return false;
         if (mode.equals("Done (archived)") && !(archived && s.renewalStatus.equals("Done"))) return false;
-        if (!mode.equals("Archived students") && !mode.equals("Done (archived)") && !mode.equals("Completed") && !mode.equals("Quitted") && !mode.equals("All students") && archived) return false;
+        if (!mode.equals("Archived students") && !mode.equals("Done (archived)") && !mode.equals("Study Completed") && !mode.equals("Quitted") && !mode.equals("All students") && archived) return false;
         if (!query.isEmpty()) return true;
         boolean returnedWait = (s.renewalStatus.equals("Submitted to EMGS") || s.renewalStatus.equals("Done")) && !s.passportReturned;
         return switch (mode) {
-            case "Studying" -> s.studyStatus.equals("Studying");
-            case "Defer" -> s.studyStatus.equals("Defer");
-            case "Completed" -> s.studyStatus.equals("Completed");
-            case "Quitted" -> s.studyStatus.equals("Quitted");
+            case "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted" -> s.studyStatus.equals(mode);
             case "Today" -> emailDue;
             case "Reminders due" -> emailDue;
             case "Upcoming reminders" -> !s.emailSent && due != null && due.isAfter(today);
@@ -756,6 +784,8 @@ public final class App {
             if (lower.endsWith(".csv")) rows = Util.parseCsv(Files.readString(path, java.nio.charset.StandardCharsets.UTF_8));
             else if (lower.endsWith(".xlsx")) rows = Xlsx.readXlsx(path);
             else rows = Xlsx.readDocx(path);
+            int headerAt = Importer.findHeaderRow(rows);   // skips title lines / blank rows above the headings
+            if (headerAt > 0) rows = new ArrayList<>(rows.subList(headerAt, rows.size()));
             if (rows.size() == 1) throw new IllegalArgumentException("This file only has the heading row and no students yet.\n\nFill in one row per student under the headings, save the file, then import it again.");
             if (rows.size() < 2) throw new IllegalArgumentException("I couldn't find a table with a header row and student data.");
             Dialogs.columnMapping(this, rows, path.getFileName().toString());
@@ -929,7 +959,13 @@ public final class App {
                 case "study_status": return s.studyStatus;
                 case "email": return s.email;
                 case "phone": return s.phone;
-                case "home_address": return s.homeAddress;
+                case "home_address": return s.fullAddress();
+                case "personal_email": return s.personalEmail;
+                case "gender": return s.gender;
+                case "intake_semester": return s.intakeSemester;
+                case "intake_admission": return s.intakeAdmission;
+                case "programme": return s.programme;
+                case "mode": return s.mode;
                 case "visa": return Util.visaSoon(s, today) ? "▲ " + s.visaExpiry : s.visaExpiry;
                 case "reminder": return due != null ? Util.fmt(due) : "Add visa date";
                 case "passport": return s.passportNumber;

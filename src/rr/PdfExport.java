@@ -77,7 +77,7 @@ public final class PdfExport {
                 if (e != null && !done && !s.archived) for (int[] mm : months) if (mm[0] == e.getYear() && mm[1] == e.getMonthValue()) { mm[2]++; monthTotal++; }
                 if (done && !fin) continue;                       // finished renewals are not listed
                 if (!fin && e == null) continue;                        // no visa date to show
-                ups.add(new Up(e, s.name, Util.cleanCountry(s.country), s.renewalStatus, s.studyStatus.isEmpty() ? "Studying" : s.studyStatus));
+                ups.add(new Up(e, s.name, Util.cleanCountry(s.country), s.renewalStatus, s.studyStatus.isEmpty() ? "In Study" : s.studyStatus));
             }
             ups.sort(Comparator.comparing(Up::date, Comparator.nullsLast(Comparator.<LocalDate>naturalOrder())).thenComparing(u -> Util.lower(u.name())));
         }
@@ -217,14 +217,14 @@ public final class PdfExport {
         // study status (middle right)
         int sy = py + ph1 + 30, sh = 190;
         panel(g, rx, sy, rw, sh, "Study status", "all students, archived too");
-        Color[] stc = {TEAL, AMBER, GREEN, RED};
-        String[] stn = Util.STUDY_STATUSES;
+        Color[] stc = {TEAL, AMBER, AMBER, TEAL, AMBER, GREEN, RED};
+        String[] stn = {"In Study", "Defer NonMC", "Defer UnReg", "VIVA PG", "Ext. VIVA", "Completed", "Quitted"};
         int sw = (rw - 72) / stn.length;
         for (int i = 0; i < stn.length; i++) {
             int x = rx + 36 + i * sw;
             g.setColor(stc[i]); g.fillRoundRect(x, sy + 86, 8, 80, 6, 6);
             text(g, "" + d.studyCounts[i], x + 24, sy + 138, font(Font.BOLD, 56), INK);
-            text(g, stn[i], x + 24, sy + 168, font(Font.PLAIN, 26), MUTED);
+            text(g, fit(g, stn[i], font(Font.PLAIN, 22), sw - 30), x + 24, sy + 168, font(Font.PLAIN, 22), MUTED);
         }
 
         // months (bottom right)
@@ -278,7 +278,7 @@ public final class PdfExport {
             text(g, fit(g, u.country().isEmpty() ? "Not set" : u.country(), font(Font.PLAIN, 28), 250), tx + 410, base, font(Font.PLAIN, 28), INK);
             text(g, u.date() == null ? "Not set" : Util.fmt(u.date()), tx + 680, base, font(Font.PLAIN, 28), INK);
             text(g, u.date() == null ? "-" : days < 0 ? "expired" : days == 0 ? "today" : days + (days == 1 ? " day" : " days"), tx + 900, base, font(Font.BOLD, 28), dc);
-            text(g, fit(g, u.study(), font(Font.PLAIN, 26), 150), tx + 1050, base, font(Font.PLAIN, 26), u.study().equals("Defer") ? AMBER : u.study().equals("Completed") ? GREEN : u.study().equals("Quitted") ? RED : INK);
+            text(g, fit(g, u.study(), font(Font.PLAIN, 26), 150), tx + 1050, base, font(Font.PLAIN, 26), u.study().startsWith("Defer") ? AMBER : u.study().equals("Study Completed") ? GREEN : u.study().equals("Quitted") ? RED : INK);
             text(g, fit(g, u.status(), font(Font.PLAIN, 26), 330), tx + 1210, base, font(Font.PLAIN, 26), MUTED);
             g.setColor(LINE); g.fillRect(tx, y + rh - 1, tw, 2);
         }

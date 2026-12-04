@@ -31,7 +31,13 @@ public final class Dialogs extends DataDialogs {
         JDialog d = Ui.dialog(app.frame, rec != null ? "Edit student" : "Add student", 640, 740);
         Student s = rec != null ? rec : new Student();
         Ui.Form f = new Ui.Form();
-        JTextField name = Ui.field(s.name, 30), sid = Ui.field(s.studentId, 30), email = Ui.field(s.email, 30), phone = Ui.field(s.phone, 30), addr = Ui.field(s.homeAddress, 30);
+        JTextField name = Ui.field(s.name, 30), sid = Ui.field(s.studentId, 30), email = Ui.field(s.email, 30), phone = Ui.field(s.phone, 30), pemail = Ui.field(s.personalEmail, 30),
+            a1 = Ui.field(s.address1, 30), a2 = Ui.field(s.address2, 30), cityF = Ui.field(s.city, 30), stateF = Ui.field(s.state, 30), postF = Ui.field(s.postcode, 30),
+            semF = Ui.field(s.intakeSemester, 30), admF = Ui.field(s.intakeAdmission, 30), progF = Ui.field(s.programme, 30);
+        JComboBox<String> gender = Ui.combo(Util.GENDERS, false);
+        gender.setSelectedItem(s.gender);
+        JComboBox<String> modeBox = Ui.combo(Util.MODES, true);
+        modeBox.setSelectedItem(s.mode);
         JTextField visa = Ui.field(s.visaExpiry, 30), pass = Ui.field(s.passportNumber, 30), pexp = Ui.field(s.passportExpiry, 30), notes = Ui.field(s.notes, 30), custom = Ui.field(s.customMissingDocuments, 30);
         JComboBox<String> country = Ui.combo(app.knownCountries().toArray(new String[0]), true);
         country.setSelectedItem(s.country);
@@ -39,9 +45,12 @@ public final class Dialogs extends DataDialogs {
         study.setSelectedItem(s.studyStatus.isEmpty() ? Util.STUDY_STATUSES[0] : s.studyStatus);
         JComboBox<String> renewal = Ui.combo(Util.RENEWAL_STATUSES, false);
         renewal.setSelectedItem(Arrays.asList(Util.RENEWAL_STATUSES).contains(s.renewalStatus) ? s.renewalStatus : Util.RENEWAL_STATUSES[0]);
-        f.add("Student name *", name); f.add("Student ID", sid); f.add("Country", country); f.add("Study status / program", study);
-        f.add("Email", email); f.add("Phone / extension", phone); f.add("Home address", addr); f.add("Visa expiry (YYYY-MM-DD)", visa);
-        f.add("Passport number", pass); f.add("Passport expiry (YYYY-MM-DD)", pexp); f.add("Notes", notes); f.add("Other missing documents (comma separated)", custom);
+        f.add("Student name *", name); f.add("Student ID", sid); f.add("Country (citizenship)", country); f.add("Gender", gender);
+        f.add("Student status", study); f.add("Intake semester", semF); f.add("Intake admission", admF); f.add("Programme title", progF); f.add("Mode (write anything)", modeBox);
+        f.add("UniKL email (student email)", email); f.add("Personal email", pemail); f.add("HP number / phone", phone);
+        f.add("Address 1", a1); f.add("Address 2", a2); f.add("City", cityF); f.add("State", stateF); f.add("Postcode", postF);
+        f.add("Visa expiry (date or any text)", visa);
+        f.add("Passport number", pass); f.add("Passport expiry (date or any text)", pexp); f.add("Notes", notes); f.add("Other missing documents (comma separated)", custom);
         f.add("Renewal status", renewal);
         JLabel docsHead = Ui.label("Document checklist (tick each item when received)", Font.BOLD, 12f, TEXT);
         JCheckBox cPass = Ui.check("Passport received", s.checklistPassportReceived), cVisa = Ui.check("Visa copy received", s.photoReceived), cSlip = Ui.check("Attendance slip received", s.formsReceived),
@@ -55,21 +64,25 @@ public final class Dialogs extends DataDialogs {
             String nm = name.getText().trim();
             if (nm.isEmpty()) { Ui.error(d, "Missing name", "Please enter a student name."); return; }
             String v = Util.parseDate(visa.getText().trim()), pe = Util.parseDate(pexp.getText().trim());
-            if ((!v.isEmpty() && Util.asDate(v) == null) || (!pe.isEmpty() && Util.asDate(pe) == null)) {
-                Ui.error(d, "Check the date", "Enter dates as YYYY-MM-DD, such as 2027-03-15."); return;
-            }
             String countryText = app.canonicalCountry(String.valueOf(country.getEditor().getItem() == null ? "" : country.getEditor().getItem()));
             Student before = rec != null ? rec.copy() : null;
             Student t = rec != null ? rec : new Student();
             t.name = nm; t.studentId = sid.getText().trim(); t.country = countryText; t.studyStatus = (String) study.getSelectedItem(); t.email = email.getText().trim();
-            t.phone = phone.getText().trim(); t.homeAddress = addr.getText().trim(); t.visaExpiry = v; t.passportNumber = pass.getText().trim(); t.passportExpiry = pe;
+            t.phone = phone.getText().trim(); t.visaExpiry = v;
+            t.personalEmail = pemail.getText().trim(); t.gender = String.valueOf(gender.getSelectedItem() == null ? "" : gender.getSelectedItem());
+            t.mode = String.valueOf(modeBox.getEditor().getItem() == null ? "" : modeBox.getEditor().getItem()).trim();
+            t.intakeSemester = semF.getText().trim(); t.intakeAdmission = admF.getText().trim(); t.programme = progF.getText().trim();
+            t.address1 = a1.getText().trim(); t.address2 = a2.getText().trim(); t.city = cityF.getText().trim(); t.state = stateF.getText().trim(); t.postcode = postF.getText().trim();
+            t.homeAddress = ""; t.passportNumber = pass.getText().trim(); t.passportExpiry = pe;
             t.notes = notes.getText().trim(); t.customMissingDocuments = custom.getText().trim();
             t.applyStatusFlags((String) renewal.getSelectedItem());
             t.passportReturned = cReturned.isSelected(); t.checklistPassportReceived = cPass.isSelected(); t.photoReceived = cVisa.isSelected();
             t.formsReceived = cSlip.isSelected(); t.lastResultReceived = cResult.isSelected(); t.otherDocumentsReceived = cOther.isSelected();
             if (before != null) {
                 st.record(t, "Name", before.name, t.name); st.record(t, "Student ID", before.studentId, t.studentId); st.record(t, "Study status", before.studyStatus, t.studyStatus);
-                st.record(t, "Email", before.email, t.email); st.record(t, "Phone", before.phone, t.phone); st.record(t, "Home address", before.homeAddress, t.homeAddress);
+                st.record(t, "Email", before.email, t.email); st.record(t, "Phone", before.phone, t.phone); st.record(t, "Home address", before.fullAddress(), t.fullAddress()); st.record(t, "Personal email", before.personalEmail, t.personalEmail);
+                st.record(t, "Gender", before.gender, t.gender); st.record(t, "Intake semester", before.intakeSemester, t.intakeSemester);
+                st.record(t, "Intake admission", before.intakeAdmission, t.intakeAdmission); st.record(t, "Programme", before.programme, t.programme); st.record(t, "Mode", before.mode, t.mode);
                 st.record(t, "Country", before.country, t.country); st.record(t, "Passport expiry", before.passportExpiry, t.passportExpiry); st.record(t, "Visa expiry", before.visaExpiry, t.visaExpiry);
                 st.record(t, "Passport number", before.passportNumber, t.passportNumber); st.record(t, "Notes", before.notes, t.notes);
                 st.record(t, "Other missing documents", before.customMissingDocuments, t.customMissingDocuments);
@@ -106,7 +119,10 @@ public final class Dialogs extends DataDialogs {
         JPanel c = Ui.vbox();
         LocalDate due = Util.reminderDate(r.visaExpiry, st.reminderMonths());
         Ui.addAll(c, Ui.title(r.name, 22f), Ui.label("Student ID: " + (r.studentId.isEmpty() ? "—" : r.studentId), Font.PLAIN, 13f, c("#617485")), Ui.gap(10));
-        String[][] vals = {{"Email", dash(r.email)}, {"Phone / extension", dash(r.phone)}, {"Home address", dash(r.homeAddress)}, {"Country", dash(r.country)}, {"Study status", dash(r.studyStatus)},
+        String[][] vals = {{"UniKL email", dash(r.email)}, {"Personal email", dash(r.personalEmail)}, {"HP number / phone", dash(r.phone)}, {"Gender", dash(r.gender)},
+            {"Country (citizenship)", dash(r.country)}, {"Student status", dash(r.studyStatus)}, {"Intake semester", dash(r.intakeSemester)}, {"Intake admission", dash(r.intakeAdmission)},
+            {"Programme title", dash(r.programme)}, {"Mode", dash(r.mode)}, {"Address 1", dash(r.address1)}, {"Address 2", dash(r.address2)},
+            {"City", dash(r.city)}, {"State", dash(r.state)}, {"Postcode", dash(r.postcode)}, {"Home address (combined)", dash(r.fullAddress())},
             {"Renewal progress", r.renewalStatus.isEmpty() ? "Waiting for documents" : r.renewalStatus}, {"Visa expiry", dash(r.visaExpiry)}, {"Email reminder", due == null ? "—" : Util.fmt(due)},
             {"Passport number", dash(r.passportNumber)}, {"Passport expiry", dash(r.passportExpiry)}, {"Email sent", !r.emailSentDate.isEmpty() ? r.emailSentDate : yn(r.emailSent)}, {"Passport returned", yn(r.passportReturned)}};
         JPanel grid = Ui.panel(new GridLayout(0, 2, 16, 6));
@@ -365,7 +381,7 @@ public final class Dialogs extends DataDialogs {
     // ------------------------------------------------------------ batch email
     public static void batchEmail(App app, List<Student> records) {
         Store st = app.store;
-        List<Student> with = records.stream().filter(r -> r.email.contains("@")).toList(), without = records.stream().filter(r -> !r.email.contains("@")).toList();
+        List<Student> with = records.stream().filter(r -> r.email.contains("@") || r.personalEmail.contains("@")).toList(), without = records.stream().filter(r -> !(r.email.contains("@") || r.personalEmail.contains("@"))).toList();
         if (with.isEmpty()) { Ui.info(app.frame, "Email address needed", records.size() == 1 ? "Add an email address for this student first." : "None of the chosen students have an email address yet."); return; }
         boolean single = with.size() == 1;
         List<Mail.Template> templates = Mail.templates(st);
@@ -402,6 +418,11 @@ public final class Dialogs extends DataDialogs {
                 rSep, Ui.wrap("Each student gets their own name, visa date and list of missing documents. This opens one email window per student.", 470, 12f, MUTED));
             Ui.addAll(c, box, Ui.gap(8));
         }
+        JComboBox<String> sendTo = Ui.combo(new String[]{"UniKL email", "Personal email", "Both emails"}, false);
+        sendTo.setSelectedItem(st.get("email_send_to", "UniKL email"));
+        JPanel toRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        toRow.add(Ui.label("Send to")); toRow.add(sendTo);
+        Ui.addAll(c, toRow, Ui.gap(8));
         JTextField cc = Ui.field(st.get("email_cc", ""), 34);
         JPanel ccRow = Ui.panel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         ccRow.add(Ui.label("Cc (optional)")); ccRow.add(cc);
@@ -412,13 +433,25 @@ public final class Dialogs extends DataDialogs {
             Mail.Template t = Mail.find(templates, (String) tbox.getSelectedItem());
             st.set("email_cc", String.join(", ", ccList)); st.set("last_email_template", t.name()); st.save();
             int months = st.reminderMonths();
+            st.set("email_send_to", (String) sendTo.getSelectedItem());
+            int pick = sendTo.getSelectedIndex();
+            List<Student> targets = new ArrayList<>();
+            List<String> noAddress = new ArrayList<>();
+            for (Student r : with) {
+                String u = r.email.contains("@") ? r.email.trim() : "", p = r.personalEmail.contains("@") ? r.personalEmail.trim() : "";
+                String addr = pick == 0 ? u : pick == 1 ? p : (u.isEmpty() ? p : p.isEmpty() ? u : u + "," + p);
+                if (addr.isEmpty()) { noAddress.add(r.name); continue; }
+                Student cp = r.copy(); cp.email = addr; targets.add(cp);
+            }
+            if (targets.isEmpty()) { Ui.error(d, "Email address needed", "None of these students have a " + sendTo.getSelectedItem().toString().toLowerCase(Locale.ROOT).replace(" emails", " email address") + " yet. Pick a different option."); return; }
+            if (!noAddress.isEmpty() && !Ui.confirm(d, "Some have no address", noAddress.size() + " student(s) have no " + sendTo.getSelectedItem().toString().toLowerCase(Locale.ROOT) + " and will be skipped. Continue?")) return;
             if (rTo.isSelected() || rBcc.isSelected()) {
-                List<String> urls = Mail.sharedDrafts(with, rTo.isSelected() ? "to" : "bcc", ccList, t, months);
+                List<String> urls = Mail.sharedDrafts(targets, rTo.isSelected() ? "to" : "bcc", ccList, t, months);
                 Mail.open(urls);
                 if (urls.size() > 1) Ui.info(d, "Long recipient list", "The list was too long for one email, so it was split into " + urls.size() + " drafts.");
             } else {
-                if (with.size() > 8 && !Ui.confirm(d, "Open many drafts?", "This will open " + with.size() + " email windows. Continue?")) return;
-                Mail.open(Mail.separateDrafts(with, ccList, t, months));
+                if (targets.size() > 8 && !Ui.confirm(d, "Open many drafts?", "This will open " + targets.size() + " email windows. Continue?")) return;
+                Mail.open(Mail.separateDrafts(targets, ccList, t, months));
             }
             int marked = 0;
             if (mark.isSelected()) {

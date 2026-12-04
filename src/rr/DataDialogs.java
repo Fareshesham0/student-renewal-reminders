@@ -84,14 +84,14 @@ public class DataDialogs {
     static void saveTemplate(Component parent) {
         Path p = saveFile(parent, "Save a blank import template", "student_import_template.xlsx");
         if (p == null) return;
-        List<String> headers = List.of("Student Name", "Student ID", "Country", "Email", "Phone", "Visa Expiry", "Passport Number", "Passport Expiry", "Study Status", "Home Address", "Notes");
+        List<String> headers = List.of("STUDENT ID", "STUDENT NAME", "CITIZENSHIP STS", "passport number", "GENDER", "INTAKE SEMESTER", "INTAKE ADMISSION", "PROGRAMME TITLE", "MODE", "STUDENT STATUS", "ADDRESS01", "ADDRESS02", "CITY", "STATE", "POSTCODE", "HP NUMBER", "EMAIL ADD", "EMAIL1 ADD", "Passport Expiry Dat", "Visa Expiry Date");
         List<List<Object>> guide = new ArrayList<>();
-        String[][] g = {{"Student Name", "Required. One student per row."}, {"Visa Expiry", "The date the visa ends, for example 2027-03-15 or 15/03/2027. This drives the reminders."},
-            {"Passport Expiry", "Optional. The app warns when a passport expires within about 6 months."}, {"Country", "The student's country, for example Indonesia. Use the same spelling each time."},
-            {"Study Status", "Studying or Defer."}, {"Email / Phone", "Optional, but needed to send emails."}, {"Tip", "Extra columns in your own file are fine. You choose which column is which when you import."}};
+        String[][] g = {{"STUDENT NAME", "Required. One student per row."}, {"Visa Expiry", "A date such as 2027-03-15 or 15/03/2027 drives the reminders. Any other text is kept as written."},
+            {"Passport Expiry", "A date (warned about within about 6 months) or any text."}, {"Country", "The student's country, for example Indonesia. Use the same spelling each time."},
+            {"Student Status", "In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed or Quitted."}, {"Gender", "Female or Male."}, {"Mode", "Anything you like, for example By Research."}, {"Address", "Address 1, Address 2, City, State and Postcode go in their own columns. The app joins them into one Home address."}, {"Email", "EMAIL ADD is the UniKL (student) email. EMAIL1 ADD is the personal email."}, {"Tip", "Extra columns in your own file are fine. You choose which column is which when you import."}};
         for (String[] r : g) guide.add(new ArrayList<>(List.of(r[0], r[1])));
         try {
-            Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", headers, new ArrayList<>(), Set.of(5, 7)), new Xlsx.Sheet("How to fill", List.of("Column", "What to put there"), guide)));
+            Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", headers, new ArrayList<>(), Set.of(18, 19)), new Xlsx.Sheet("How to fill", List.of("Column", "What to put there"), guide)));
             Ui.info(parent, "Template saved", "A blank template was saved to:\n" + p);
         } catch (IOException e) { Ui.error(parent, "Couldn't save the template", e.getMessage()); }
     }
@@ -378,7 +378,7 @@ public class DataDialogs {
     }
 
     // ------------------------------------------------------------ export
-    static final List<String> EXPORT_HEADERS = List.of("Name", "Student ID", "Study Status", "Email", "Phone / Extension", "Home Address", "Visa Expiry", "Visa Reminder Date", "Passport Number", "Email Status", "Email Sent Date", "Renewal Status", "Passport Returned", "Documents Received", "Passport Received", "Application Submitted", "Renewal Complete", "Notes", "Checklist Passport Received", "Visa Copy Received", "Attendance Slip Received", "Last Result Received", "Other Required Documents Received", "Additional Missing Documents", "Archived", "Country", "Passport Expiry");
+    static final List<String> EXPORT_HEADERS = List.of("Name", "Student ID", "Study Status", "Email", "Phone / Extension", "Home Address", "Visa Expiry", "Visa Reminder Date", "Passport Number", "Email Status", "Email Sent Date", "Renewal Status", "Passport Returned", "Documents Received", "Passport Received", "Application Submitted", "Renewal Complete", "Notes", "Checklist Passport Received", "Visa Copy Received", "Attendance Slip Received", "Last Result Received", "Other Required Documents Received", "Additional Missing Documents", "Archived", "Country", "Passport Expiry", "Personal Email", "Gender", "Intake Semester", "Intake Admission", "Programme Title", "Mode", "Address 1", "Address 2", "City", "State", "Postcode");
 
     public static void export(App app, boolean currentView) {
         List<Student> list = app.store.all();
@@ -394,9 +394,9 @@ public class DataDialogs {
         List<List<Object>> rows = new ArrayList<>();
         for (Student s : list) {
             LocalDate due = Util.reminderDate(s.visaExpiry, months);
-            rows.add(new ArrayList<>(Arrays.asList(s.name, s.studentId, s.studyStatus, s.email, s.phone, s.homeAddress, s.visaExpiry, due == null ? "" : due.toString(), s.passportNumber,
+            rows.add(new ArrayList<>(Arrays.asList(s.name, s.studentId, s.studyStatus, s.email, s.phone, s.fullAddress(), s.visaExpiry, due == null ? "" : due.toString(), s.passportNumber,
                 s.emailSent ? "Sent" : "Not sent", s.emailSentDate, s.renewalStatus, yn(s.passportReturned), yn(s.documentsReceived), yn(s.passportReceived), yn(s.applicationSubmitted), yn(s.renewalComplete),
-                s.notes, yn(s.checklistPassportReceived), yn(s.photoReceived), yn(s.formsReceived), yn(s.lastResultReceived), yn(s.otherDocumentsReceived), s.customMissingDocuments, yn(s.archived), s.country, s.passportExpiry)));
+                s.notes, yn(s.checklistPassportReceived), yn(s.photoReceived), yn(s.formsReceived), yn(s.lastResultReceived), yn(s.otherDocumentsReceived), s.customMissingDocuments, yn(s.archived), s.country, s.passportExpiry, s.personalEmail, s.gender, s.intakeSemester, s.intakeAdmission, s.programme, s.mode, s.address1, s.address2, s.city, s.state, s.postcode)));
         }
         try {
             String lower = p.getFileName().toString().toLowerCase(Locale.ROOT);
@@ -449,12 +449,14 @@ public class DataDialogs {
     // ------------------------------------------------------------ import
     public static void columnMapping(App app, List<List<String>> rows, String filename) {
         List<String> headers = new ArrayList<>();
+        rows = new ArrayList<>(rows.subList(Math.min(Importer.findHeaderRow(rows), Math.max(0, rows.size() - 1)), rows.size()));
+        final List<List<String>> fileRows = rows;
         for (String h : rows.get(0)) headers.add(Util.nz(h).trim());
         Map<String, Integer> detected = Importer.detectColumns(headers);
         String none = "— not in this file —";
         List<String> options = new ArrayList<>(List.of(none));
         for (int i = 0; i < headers.size(); i++) options.add((i + 1) + ". " + (headers.get(i).isEmpty() ? "(blank heading)" : headers.get(i)));
-        List<String> sample = rows.get(1);
+        List<String> sample = rows.size() > 1 ? rows.get(1) : new ArrayList<>();
         JDialog d = Ui.dialog(app.frame, "Match your columns", 800, 720);
         Map<String, JComboBox<String>> combos = new LinkedHashMap<>();
         JPanel grid = Ui.panel(new GridBagLayout());
@@ -478,7 +480,10 @@ public class DataDialogs {
         Ui.addAll(c, Ui.title("Match your columns", 20f), Ui.gap(2),
             Ui.wrap(filename + ": tell the app which column holds each detail. Columns were matched automatically where possible, so you only need to fix the ones that are wrong or missing.", 730, 13f, MUTED), Ui.gap(10), grid, Ui.gap(10), update,
             Ui.wrap("Updates only change details such as email, phone, country and dates, and only when your file has a value. Renewal progress and documents are never changed.", 700, 12f, MUTED));
-        JPanel south = Ui.dialogBody(d, c, Ui.button("Cancel", d::dispose), Ui.button("Continue", Ui.Kind.PRIMARY, () -> {
+        JScrollPane mapScroll = new JScrollPane(c);
+        mapScroll.setBorder(null); mapScroll.getViewport().setBackground(BG); mapScroll.getVerticalScrollBar().setUnitIncrement(16);
+        mapScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        JPanel south = Ui.dialogBody(d, mapScroll, Ui.button("Cancel", d::dispose), Ui.button("Continue", Ui.Kind.PRIMARY, () -> {
             Map<String, Integer> mapping = new LinkedHashMap<>();
             for (Map.Entry<String, JComboBox<String>> e : combos.entrySet()) if (e.getValue().getSelectedIndex() > 0) mapping.put(e.getKey(), e.getValue().getSelectedIndex() - 1);
             if (!mapping.containsKey("name")) { Ui.error(d, "Student name needed", "Choose the column that holds each student's name."); return; }
@@ -486,7 +491,7 @@ public class DataDialogs {
             for (String[] f : Importer.FIELD_CHOICES) shown.add(f[0]);
             for (Map.Entry<String, Integer> e : detected.entrySet()) if (!shown.contains(e.getKey())) mapping.put(e.getKey(), e.getValue());
             try {
-                List<Importer.Item> preview = Importer.preview(rows, mapping, update.isSelected(), app.store.all());
+                List<Importer.Item> preview = Importer.preview(fileRows, mapping, update.isSelected(), app.store.all());
                 d.dispose();
                 importPreview(app, filename, preview);
             } catch (IllegalArgumentException ex) { Ui.error(d, "Couldn't import file", ex.getMessage()); }

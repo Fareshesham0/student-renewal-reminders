@@ -32,3 +32,6 @@ git push origin v3.0
 Student data lives in `%APPDATA%\StudentRenewalReminders` on the user's PC and is never part of this repository. `.gitignore` blocks `.json`, `.xlsx`, `.csv`, `.docx` and `.pdf` files so a student list can't be committed by accident.
 
 See `docs/USER_GUIDE.txt` for the user guide and `PROJECT_NOTES.md` for design decisions.
+
+## New column layout (3.1)
+Import files can have a title line and blank line above the headings; the header row is found automatically. Supported columns: student ID, name, citizenship, passport number, gender, intake semester and admission, programme title, mode, student status, address parts (joined into one Home address), HP number, UniKL email, personal email, passport expiry and visa expiry (dates or any text).

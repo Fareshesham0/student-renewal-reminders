@@ -8,16 +8,20 @@ public final class Importer {
 
     public static final String[][] FIELD_CHOICES = {
         {"name", "Student name *"}, {"student_id", "Student ID"}, {"country", "Country"}, {"email", "Email"},
-        {"phone", "Phone / extension"}, {"visa_expiry", "Visa expiry date"}, {"passport_number", "Passport number"},
-        {"passport_expiry", "Passport expiry date"}, {"study_status", "Study status (Studying / Defer)"},
-        {"home_address", "Home address"}, {"notes", "Notes"}, {"renewal_status", "Renewal status"},
+        {"personal_email", "Personal email"}, {"phone", "Phone / HP number"}, {"visa_expiry", "Visa expiry date"}, {"passport_number", "Passport number"},
+        {"passport_expiry", "Passport expiry date"}, {"study_status", "Student status"}, {"gender", "Gender"},
+        {"intake_semester", "Intake semester"}, {"intake_admission", "Intake admission"}, {"programme", "Programme title"}, {"mode", "Mode"},
+        {"address1", "Address 1"}, {"address2", "Address 2"}, {"city", "City"}, {"state", "State"}, {"postcode", "Postcode"},
+        {"home_address", "Home address (one line)"}, {"notes", "Notes"}, {"renewal_status", "Renewal status"},
     };
 
-    public static final String[] PROFILE_FIELDS = {"name", "student_id", "country", "email", "phone", "visa_expiry", "passport_number", "passport_expiry", "study_status", "home_address", "notes"};
+    public static final String[] PROFILE_FIELDS = {"name", "student_id", "country", "email", "personal_email", "phone", "visa_expiry", "passport_number", "passport_expiry", "study_status", "gender", "intake_semester", "intake_admission", "programme", "mode", "address1", "address2", "city", "state", "postcode", "notes"};
     public static final Map<String, String> PROFILE_LABELS = new LinkedHashMap<>();
     static {
         String[][] l = {{"name", "Name"}, {"student_id", "Student ID"}, {"country", "Country"}, {"email", "Email"}, {"phone", "Phone"}, {"visa_expiry", "Visa expiry"},
-            {"passport_number", "Passport number"}, {"passport_expiry", "Passport expiry"}, {"study_status", "Study status"}, {"home_address", "Home address"}, {"notes", "Notes"}};
+            {"passport_number", "Passport number"}, {"passport_expiry", "Passport expiry"}, {"study_status", "Study status"}, {"home_address", "Home address"}, {"notes", "Notes"},
+            {"personal_email", "Personal email"}, {"gender", "Gender"}, {"intake_semester", "Intake semester"}, {"intake_admission", "Intake admission"},
+            {"programme", "Programme"}, {"mode", "Mode"}, {"address1", "Address 1"}, {"address2", "Address 2"}, {"city", "City"}, {"state", "State"}, {"postcode", "Postcode"}};
         for (String[] x : l) PROFILE_LABELS.put(x[0], x[1]);
     }
 
@@ -25,15 +29,26 @@ public final class Importer {
     static {
         h("name", "name student studentname fullname studentfullname");
         h("student_id", "studentid studentidnumber idnumber id studentnumber studentno matricnumber matricno");
-        h("email", "email emailaddress studentemail");
-        h("phone", "phone telephone mobile contact extension ext");
+        h("email", "email emailadd emailaddress studentemail unikl uniklemail");
+        h("personal_email", "email1add email1 personalemail emailpersonal otheremail");
+        h("gender", "gender sex");
+        h("intake_semester", "intakesemester semester intake");
+        h("intake_admission", "intakeadmission admission admissionintake");
+        h("programme", "programmetitle programme program programtitle course");
+        h("mode", "mode modeofstudy");
+        h("address1", "address01 address1 addressline1 addressline01");
+        h("address2", "address02 address2 addressline2 addressline02");
+        h("city", "city town");
+        h("state", "state province");
+        h("postcode", "postcode postalcode zip zipcode");
+        h("phone", "phone telephone mobile contact extension ext hpnumber hp hpno handphone mobilenumber");
         h("visa_expiry", "visaexpiry visaexpiration visaend visaenddate visaexpirydate expirydate expirationdate");
         h("passport_number", "passportnumber passportno passportnum travel_document_number");
         h("notes", "notes note comments");
-        h("study_status", "studystatus studyphase educationstatus academicstatus enrollmentstatus programstatus");
+        h("study_status", "studentstatus studystatus studyphase educationstatus academicstatus enrollmentstatus programstatus");
         h("home_address", "homeaddress address residentialaddress studentaddress permanentaddress");
-        h("country", "country nationality homecountry countryoforigin citizenship nation countryname origin countrynationality nationalitycountry");
-        h("passport_expiry", "passportexpiry passportexpirydate passportexpiration passportexpirationdate passportvalidity passportvaliduntil passportvalidto");
+        h("country", "country nationality homecountry countryoforigin citizenship citizenshipsts nation countryname origin countrynationality nationalitycountry");
+        h("passport_expiry", "passportexpiry passportexpirydate passportexpirydat passportexpiration passportexpirationdate passportvalidity passportvaliduntil passportvalidto");
         h("renewal_status", "renewalstatus renewalprogress progress");
         h("email_sent", "emailstatus emailsent emailsentstatus");
         h("email_sent_date", "emailsentdate");
@@ -68,12 +83,28 @@ public final class Importer {
         return mapping;
     }
 
+    /** The header row may not be the first row (exports often have a title line and a blank line first). Returns its index. */
+    public static int findHeaderRow(List<List<String>> rows) {
+        int best = 0, bestScore = -1;
+        for (int i = 0; i < Math.min(rows.size(), 15); i++) {
+            List<String> h = new ArrayList<>();
+            for (String c : rows.get(i)) h.add(Util.nz(c).trim());
+            Map<String, Integer> m = detectColumns(h);
+            int score = m.size() + (m.containsKey("name") ? 3 : 0);
+            if (score > bestScore) { bestScore = score; best = i; }
+        }
+        return best;
+    }
+
     public static String get(Student s, String f) {
         return switch (f) {
             case "name" -> s.name; case "student_id" -> s.studentId; case "country" -> s.country; case "email" -> s.email;
             case "phone" -> s.phone; case "visa_expiry" -> s.visaExpiry; case "passport_number" -> s.passportNumber;
-            case "passport_expiry" -> s.passportExpiry; case "study_status" -> s.studyStatus; case "home_address" -> s.homeAddress;
-            case "notes" -> s.notes; default -> "";
+            case "passport_expiry" -> s.passportExpiry; case "study_status" -> s.studyStatus; case "home_address" -> "";
+            case "notes" -> s.notes; case "personal_email" -> s.personalEmail; case "gender" -> s.gender;
+            case "intake_semester" -> s.intakeSemester; case "intake_admission" -> s.intakeAdmission; case "programme" -> s.programme;
+            case "mode" -> s.mode; case "address1" -> s.address1; case "address2" -> s.address2; case "city" -> s.city;
+            case "state" -> s.state; case "postcode" -> s.postcode; default -> "";
         };
     }
 
@@ -81,8 +112,11 @@ public final class Importer {
         switch (f) {
             case "name" -> s.name = v; case "student_id" -> s.studentId = v; case "country" -> s.country = v; case "email" -> s.email = v;
             case "phone" -> s.phone = v; case "visa_expiry" -> s.visaExpiry = v; case "passport_number" -> s.passportNumber = v;
-            case "passport_expiry" -> s.passportExpiry = v; case "study_status" -> s.studyStatus = v; case "home_address" -> s.homeAddress = v;
-            case "notes" -> s.notes = v; default -> { }
+            case "passport_expiry" -> s.passportExpiry = v; case "study_status" -> s.studyStatus = v; case "home_address" -> s.address1 = v;
+            case "notes" -> s.notes = v; case "personal_email" -> s.personalEmail = v; case "gender" -> s.gender = v;
+            case "intake_semester" -> s.intakeSemester = v; case "intake_admission" -> s.intakeAdmission = v; case "programme" -> s.programme = v;
+            case "mode" -> s.mode = v; case "address1" -> s.address1 = v; case "address2" -> s.address2 = v; case "city" -> s.city = v;
+            case "state" -> s.state = v; case "postcode" -> s.postcode = v; default -> { }
         }
     }
 
@@ -97,14 +131,13 @@ public final class Importer {
             int idx = e.getValue();
             String raw = idx >= 0 && idx < values.size() && values.get(idx) != null ? values.get(idx).trim() : "";
             if (field.endsWith("expiry") || field.equals("email_sent_date")) {
-                String d = Util.parseDate(raw);
+                String d = Util.parseDate(raw);   // real dates become yyyy-MM-dd; other text is kept as written
                 switch (field) {
                     case "visa_expiry" -> s.visaExpiry = d; case "passport_expiry" -> s.passportExpiry = d;
                     default -> s.emailSentDate = d;
                 }
             } else if (field.equals("study_status")) {
-                String n = raw.toLowerCase(Locale.ROOT);
-                s.studyStatus = List.of("studying", "study", "active").contains(n) ? "Studying" : List.of("defer", "deferred", "on deferment").contains(n) ? "Defer" : List.of("completed", "complete", "graduated", "finished").contains(n) ? "Completed" : List.of("quitted", "quit", "withdrawn", "left", "dropped out", "discontinued").contains(n) ? "Quitted" : "";
+                s.studyStatus = Util.migrateStudyStatus(raw);
             } else if (BOOLEAN_FIELDS.contains(field)) {
                 boolean b = yes(raw);
                 switch (field) {
@@ -124,6 +157,9 @@ public final class Importer {
                     case "done", "renewal complete", "complete" -> "Done";
                     default -> "";
                 };
+            } else if (field.equals("gender")) {
+                String g = raw.toLowerCase(Locale.ROOT);
+                s.gender = g.startsWith("f") ? "Female" : g.startsWith("m") ? "Male" : "";
             } else if (field.equals("custom_missing_documents")) s.customMissingDocuments = raw;
             else set(s, field, raw);
         }
@@ -191,8 +227,6 @@ public final class Importer {
             it.student = st;
             if (st.name.isEmpty()) it.missing.add("Name");
             if (st.visaExpiry.isEmpty()) it.missing.add("Visa expiry");
-            else if (Util.asDate(st.visaExpiry) == null) it.invalid.add("Visa expiry is invalid");
-            if (!st.passportExpiry.isEmpty() && Util.asDate(st.passportExpiry) == null) it.invalid.add("Passport expiry is invalid");
             Student match = updateExisting && !st.name.isEmpty() ? findExisting(st, records) : null;
             if (!it.invalid.isEmpty()) it.status = "Invalid date";
             else if (match != null) {

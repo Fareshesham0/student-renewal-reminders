@@ -30,3 +30,11 @@ Replaces the old Python app (RenewalReminder v2.6/v2.7 .py). Same look and featu
 ## Not verified on Windows by Claude
 Daily notification toast and the 09:00 scheduled task, Setup.exe build.
 - Dashboard "Export PDF" (PdfExport.java) has no student limit and includes: 5 summary cards, every country, renewal progress, study status counts (all students, archived too), visa expiries by month, then a table of students with a "What needs doing" box. It draws A4 landscape pages as images inside a minimal hand-written PDF (no libraries). Always light colours, independent of dark mode.
+
+## Version 3.1 - new column layout (Dec 2026)
+- Import file layout: title line, blank line, header row (auto-detected), columns NO (ignored), STUDENT ID, STUDENT NAME, CITIZENSHIP STS, passport number, GENDER, INTAKE SEMESTER, INTAKE ADMISSION, PROGRAMME TITLE, MODE, STUDENT STATUS, ADDRESS01, ADDRESS02, CITY, STATE, POSTCODE, HP NUMBER, EMAIL ADD (UniKL/student email), EMAIL1 ADD (personal email), Passport Expiry Dat, Visa Expiry Date.
+- Student has new fields: gender (Female/Male), intakeSemester, intakeAdmission, programme, mode (free text), address1/address2/city/state/postcode (list shows them as one combined Home address, sorted by state, city, street), personalEmail. `email` is the UniKL email. Old single-line addresses move into Address 1 when loaded.
+- Visa expiry and passport expiry accept any text. Real dates still drive reminders/warnings; text is kept and ignored by the date logic.
+- Study statuses: In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed, Quitted. Old Studying/Defer/Completed are converted on load (Util.migrateStudyStatus). Study Completed and Quitted count as finished.
+- Email drafts have a "Send to" choice: UniKL email, Personal email or Both.
+- Export and the blank import template use the new columns. Sample file: Sample students new layout.xlsx (fake data).

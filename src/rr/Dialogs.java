@@ -120,7 +120,7 @@ public final class Dialogs extends DataDialogs {
         JDialog d = Ui.dialog(app.frame, "Student details — " + r.name, 780, 760);
         JPanel c = Ui.vbox();
         LocalDate due = Util.reminderDate(r.visaExpiry, st.reminderMonths());
-        Ui.addAll(c, Ui.title(r.name, 22f), Ui.label("Student ID: " + (r.studentId.isEmpty() ? "—" : r.studentId), Font.PLAIN, 13f, c("#617485")), Ui.gap(10));
+        Ui.addAll(c, Ui.copyable(r.name, Font.BOLD, 22f, TEXT), Ui.copyable("Student ID: " + (r.studentId.isEmpty() ? "—" : r.studentId), Font.PLAIN, 13f, c("#617485")), Ui.gap(10));
         String[][] vals = {{"UniKL email", dash(r.email)}, {"Personal email", dash(r.personalEmail)}, {"HP number / phone", dash(r.phone)}, {"Gender", dash(r.gender)},
             {"Country (citizenship)", dash(r.country)}, {"Student status", dash(r.studyStatus)}, {"Intake semester", dash(r.intakeSemester)}, {"Intake admission", dash(r.intakeAdmission)},
             {"Programme title", dash(r.programme)}, {"Mode", dash(r.mode)}, {"Address 1", dash(r.address1)}, {"Address 2", dash(r.address2)},
@@ -130,21 +130,22 @@ public final class Dialogs extends DataDialogs {
         JPanel grid = Ui.panel(new GridLayout(0, 2, 16, 6));
         for (String[] v : vals) {
             JPanel cell = Ui.vbox();
-            Ui.addAll(cell, Ui.label(v[0], Font.PLAIN, 12f, c("#617485")), Ui.label(v[1], Font.PLAIN, 13f, c("#243746")));
+            JLabel head = Ui.label(v[0], Font.PLAIN, 12f, c("#617485")); head.setAlignmentX(Component.LEFT_ALIGNMENT);
+            Ui.addAll(cell, head, Ui.copyable(v[1], Font.PLAIN, 13f, c("#243746")));
             grid.add(cell);
         }
         grid.setBorder(BorderFactory.createTitledBorder(BorderFactory.createLineBorder(BORDER), " Contact and renewal "));
         grid.setAlignmentX(Component.LEFT_ALIGNMENT);
         c.add(grid);
         c.add(Ui.gap(8));
-        JPanel docs = Ui.panel(new GridLayout(0, 3, 12, 4));
+        JPanel docs = Ui.panel(new GridLayout(0, 2, 12, 4));
         Object[][] dr = {{"Passport", r.checklistPassportReceived}, {"Visa copy", r.photoReceived}, {"Attendance slip", r.formsReceived}, {"Last result", r.lastResultReceived}, {"Other required documents", r.otherDocumentsReceived}};
-        for (Object[] x : dr) { boolean got = (Boolean) x[1]; docs.add(Ui.label((got ? "●  " : "○  ") + x[0] + ": " + (got ? "Received" : "Missing"), Font.PLAIN, 13f, got ? c("#397d4c") : c("#a8323e"))); }
+        for (Object[] x : dr) { boolean got = (Boolean) x[1]; docs.add(Ui.copyable((got ? "●  " : "○  ") + x[0] + ": " + (got ? "Received" : "Missing"), Font.PLAIN, 13f, got ? c("#397d4c") : c("#a8323e"))); }
         docs.setBorder(BorderFactory.createTitledBorder(BorderFactory.createLineBorder(BORDER), " Required documents "));
         docs.setAlignmentX(Component.LEFT_ALIGNMENT);
         c.add(docs);
-        if (!r.customMissingDocuments.isEmpty()) Ui.addAll(c, Ui.wrap("Additional missing: " + r.customMissingDocuments, 700, 13f, TEXT));
-        Ui.addAll(c, Ui.gap(8), Ui.label("Student notes", Font.BOLD, 13f, TEXT), Ui.wrap(r.notes.isEmpty() ? "No student notes yet." : r.notes, 700, 13f, c("#52606d")), Ui.gap(8), Ui.label("Contact activity", Font.BOLD, 13f, TEXT), Ui.gap(4));
+        if (!r.customMissingDocuments.isEmpty()) Ui.addAll(c, Ui.copyableWrap("Additional missing: " + r.customMissingDocuments, 13f, TEXT));
+        Ui.addAll(c, Ui.gap(8), Ui.label("Student notes", Font.BOLD, 13f, TEXT), Ui.copyableWrap(r.notes.isEmpty() ? "No student notes yet." : r.notes, 13f, c("#52606d")), Ui.gap(8), Ui.label("Contact activity", Font.BOLD, 13f, TEXT), Ui.gap(4));
         JTable t = simpleTable(new String[]{"Date and time", "Contact note"}, new int[]{150, 540});
         Runnable fill = () -> { ((DefaultTableModel) t.getModel()).setRowCount(0); for (Store.Note n : st.notesFor(r.id, true)) ((DefaultTableModel) t.getModel()).addRow(new String[]{n.createdAt(), n.note()}); };
         fill.run();
@@ -156,7 +157,10 @@ public final class Dialogs extends DataDialogs {
         JScrollPane inScroll = Ui.scroll(input);
         inScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
         Ui.addAll(c, Ui.gap(8), inScroll, Ui.gap(4), Ui.label("Tip: start a note with [!] to pin it to the top", Font.PLAIN, 12f, MUTED));
-        Ui.dialogBody(d, c, Ui.button("Close", d::dispose), Ui.button("Add contact note", () -> {
+        StringBuilder all = new StringBuilder(r.name + "\nStudent ID: " + dash(r.studentId) + "\n");
+        for (String[] v : vals) all.append(v[0]).append(": ").append(v[1]).append("\n");
+        if (!r.notes.isEmpty()) all.append("Notes: ").append(r.notes).append("\n");
+        Ui.dialogBody(d, c, Ui.button("Copy all details", () -> { Ui.toClipboard(all.toString().trim()); app.showSaved("Student details copied"); }), Ui.button("Close", d::dispose), Ui.button("Add contact note", () -> {
             String note = input.getText().trim();
             if (note.isEmpty()) return;
             st.addNote(r.id, note); st.save(); input.setText(""); fill.run(); app.showSaved("Contact note saved");

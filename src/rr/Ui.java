@@ -80,6 +80,57 @@ public final class Ui {
     public static JLabel muted(String text) { return label(text, Font.PLAIN, 12f, Theme.MUTED); }
     public static JLabel title(String text, float size) { return label(text, Font.BOLD, size, Theme.TEXT); }
 
+    /** Text that looks like a label but can be highlighted and copied (Ctrl+C or right-click > Copy). */
+    public static JTextField copyable(String text, int style, float size, Color color) {
+        JTextField f = new JTextField(Util.nz(text));
+        f.setEditable(false);
+        f.setFont(Theme.font(style, size));
+        f.setForeground(color);
+        f.setCaretColor(color);
+        f.setOpaque(false);
+        f.setBackground(new Color(0, 0, 0, 0));
+        f.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 0));
+        f.setSelectionColor(Theme.c("#9cc3d0"));
+        f.setSelectedTextColor(Color.BLACK);
+        f.setAlignmentX(Component.LEFT_ALIGNMENT);
+        f.setCaretPosition(0);
+        copyMenu(f);
+        return f;
+    }
+
+    /** Like wrap(), but the text can be highlighted and copied. */
+    public static JTextArea copyableWrap(String text, float size, Color color) {
+        JTextArea a = new JTextArea(Util.nz(text));
+        a.setEditable(false);
+        a.setLineWrap(true);
+        a.setWrapStyleWord(true);
+        a.setFont(Theme.font(Font.PLAIN, size));
+        a.setForeground(color);
+        a.setOpaque(false);
+        a.setBackground(new Color(0, 0, 0, 0));
+        a.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 0));
+        a.setSelectionColor(Theme.c("#9cc3d0"));
+        a.setSelectedTextColor(Color.BLACK);
+        a.setAlignmentX(Component.LEFT_ALIGNMENT);
+        copyMenu(a);
+        return a;
+    }
+
+    private static void copyMenu(javax.swing.text.JTextComponent t) {
+        JPopupMenu m = new JPopupMenu();
+        JMenuItem copy = new JMenuItem("Copy");
+        copy.addActionListener(e -> { if (t.getSelectedText() == null) t.selectAll(); t.copy(); });
+        JMenuItem all = new JMenuItem("Select all");
+        all.addActionListener(e -> { t.requestFocusInWindow(); t.selectAll(); });
+        m.add(copy); m.add(all);
+        t.setComponentPopupMenu(m);
+    }
+
+    /** Puts text on the clipboard. */
+    public static void toClipboard(String text) {
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(text), null);
+    }
+
     public static String esc(String s) { return Util.nz(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>"); }
 
     /** A label that wraps its text at the given width (in pixels). */

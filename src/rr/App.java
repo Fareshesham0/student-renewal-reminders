@@ -927,11 +927,8 @@ public final class App {
         for (Student s : store.active()) if (Util.emailDue(s, months, today) || Util.visaSoon(s, today) || Util.readyToStart(s, months, today)) { due = true; break; }
         if (due) {
             Toolkit.getDefaultToolkit().beep();
-            // Show the "Due today" list once a day when the app opens (not on top of the how-to window).
-            if (!helpOnStart() && !store.get("last_due_popup", "").equals(today.toString())) {
-                store.set("last_due_popup", today.toString()); store.save();
-                SwingUtilities.invokeLater(() -> Dialogs.dueToday(this));
-            }
+            // Show the "Due today" list every time the app opens (not on top of the how-to window).
+            if (!helpOnStart()) SwingUtilities.invokeLater(() -> Dialogs.dueToday(this));
         }
     }
 

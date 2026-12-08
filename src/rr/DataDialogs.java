@@ -110,7 +110,7 @@ public class DataDialogs {
         for (Student s : active) {
             LocalDate v = Util.asDate(s.visaExpiry);
             if (v != null && v.getYear() == year && v.getMonthValue() == month) expiring.add(s);
-            if (!s.renewalStatus.equals("Done")) pending.add(s);
+            if (!Util.complete(s)) pending.add(s);
             if (Util.passportSoon(s, today)) passports.add(s);
             if (Util.emailDue(s, months, today)) toSend.add(s);
         }
@@ -120,7 +120,7 @@ public class DataDialogs {
         LinkedHashMap<String, String[]> done = new LinkedHashMap<>();
         Set<String> sent = new HashSet<>();
         for (Store.History h : app.store.allHistory()) {
-            if (h.field().equals("Renewal status") && h.newValue().equals("Done") && h.changedAt().startsWith(prefix)) done.putIfAbsent(h.studentName() + "|" + h.studentNumber(), new String[]{h.studentName(), h.studentNumber()});
+            if (h.field().equals("Documents complete") && h.newValue().equals("Yes") && h.changedAt().startsWith(prefix)) done.putIfAbsent(h.studentName() + "|" + h.studentNumber(), new String[]{h.studentName(), h.studentNumber()});
             if (h.field().equals("Email status") && h.newValue().startsWith("Sent on " + prefix)) sent.add(h.studentName());
         }
         List<String[]> completed = new ArrayList<>(done.values());
@@ -129,7 +129,7 @@ public class DataDialogs {
         int y = year, m = month;
         for (int i = 0; i < 12; i++) {
             int count = 0;
-            for (Student s : active) { LocalDate v = Util.asDate(s.visaExpiry); if (!s.renewalStatus.equals("Done") && v != null && v.getYear() == y && v.getMonthValue() == m) count++; }
+            for (Student s : active) { LocalDate v = Util.asDate(s.visaExpiry); if (!Util.complete(s) && v != null && v.getYear() == y && v.getMonthValue() == m) count++; }
             byMonth.add(new Object[]{Util.MONTHS[m - 1] + " " + y, count});
             if (++m > 12) { m = 1; y++; }
         }
@@ -146,7 +146,7 @@ public class DataDialogs {
         int countries = 0;
         for (Util.CountryCount c : r.countries()) if (!c.label().equals("Not set")) countries++;
         String[][] base = {{"Report month", r.title()}, {"Generated on", r.generated().toString()}, {"Active students", "" + r.active().size()}, {"Countries represented", "" + countries},
-            {"Visas expiring in " + r.title(), "" + r.expiring().size()}, {"Renewals marked Done in " + r.title(), "" + r.completed().size()}, {"Students emailed in " + r.title(), "" + r.emailsSent()},
+            {"Visas expiring in " + r.title(), "" + r.expiring().size()}, {"Renewals marked Complete in " + r.title(), "" + r.completed().size()}, {"Students emailed in " + r.title(), "" + r.emailsSent()},
             {"Visa emails still to send", "" + r.emailsToSend().size()}, {"Students with missing documents", "" + r.missingCount()}, {"Passports expiring within 6 months", "" + r.passports().size()}};
         rows.addAll(Arrays.asList(base));
         for (Object[] s : r.statuses()) rows.add(new String[]{"Application status: " + s[0], "" + s[1]});

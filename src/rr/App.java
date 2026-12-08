@@ -366,7 +366,7 @@ public final class App {
             case "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted" -> s.studyStatus.equals(mode);
             case "Today" -> emailDue;
             case "Reminders due" -> emailDue;
-            case "Upcoming reminders" -> !s.emailSent && !Util.finished(s) && due != null && due.isAfter(today);
+            case "Upcoming reminders" -> !s.emailSent && !Util.finished(s) && !Util.complete(s) && due != null && due.isAfter(today);
             case "Not yet" -> s.renewalStatus.equals("Not yet");
             case "Waiting for documents" -> s.renewalStatus.equals("Waiting for documents");
             case "Submitted to EMGS" -> s.renewalStatus.equals("Submitted to EMGS");
@@ -965,7 +965,7 @@ public final class App {
             LocalDate due = Util.reminderDate(s.visaExpiry, months);
             switch (key) {
                 case "tick": return (ticked.contains(s.id) ? "■ " : "□ ") + (row + 1);
-                case "name": return (!Util.finished(s) && !s.emailSent && due != null && !due.isAfter(today)) ? "▲ " + s.name : s.name;
+                case "name": return (!Util.finished(s) && !Util.complete(s) && !s.emailSent && due != null && !due.isAfter(today)) ? "▲ " + s.name : s.name;
                 case "student_id": return s.studentId;
                 case "country": return s.country;
                 case "study_status": return s.studyStatus;
@@ -993,6 +993,7 @@ public final class App {
         String tag(Student s) {
             LocalDate due = Util.reminderDate(s.visaExpiry, months);
             if (Util.finished(s)) return "sent";   // Study Completed / Quitted: green, no reminders
+            if (Util.complete(s)) return "sent";   // Complete = Yes: renewal finished, green, no reminders
             if (s.emailSent) return "sent";
             if (due != null && !due.isAfter(today)) return "overdue";
             if (due != null && !due.isAfter(today.plusDays(30))) return "soon";

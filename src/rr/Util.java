@@ -108,25 +108,29 @@ public final class Util {
     /** Students who finished their studies or left: they no longer need visa reminders. */
     public static boolean finished(Student s) { return "Study Completed".equals(s.studyStatus) || "Quitted".equals(s.studyStatus); }
 
+    /** The Complete column says Yes (every document received): the renewal is finished and the student leaves the reminder lists.
+     *  The Application status (even "Done") is only a label and never does this. */
+    public static boolean complete(Student s) { return missingDocuments(s).isEmpty(); }
+
     public static boolean hasMissingDocuments(Student s) {
-        return !finished(s) && !"Not yet".equals(s.renewalStatus) && !"Submitted to EMGS".equals(s.renewalStatus) && !"Done".equals(s.renewalStatus) && !missingDocuments(s).isEmpty();
+        return !finished(s) && !"Not yet".equals(s.renewalStatus) && !"Submitted to EMGS".equals(s.renewalStatus) && !missingDocuments(s).isEmpty();
     }
 
     public static boolean emailDue(Student s, int months, LocalDate today) {
         LocalDate due = reminderDate(s.visaExpiry, months);
-        return !s.emailSent && !s.archived && !finished(s) && !"Done".equals(s.renewalStatus) && due != null && !due.isAfter(today);
+        return !s.emailSent && !s.archived && !finished(s) && !complete(s) && due != null && !due.isAfter(today);
     }
 
     /** Visa has already expired or expires within 30 days and the renewal is not finished. */
     public static boolean visaSoon(Student s, LocalDate today) {
         LocalDate e = asDate(s.visaExpiry);
-        return e != null && !s.archived && !finished(s) && !"Done".equals(s.renewalStatus) && !e.isAfter(today.plusDays(30));
+        return e != null && !s.archived && !finished(s) && !complete(s) && !e.isAfter(today.plusDays(30));
     }
 
     /** A "Not yet" student whose visa reminder date has arrived, so their renewal can start. */
     public static boolean readyToStart(Student s, int months, LocalDate today) {
         LocalDate due = reminderDate(s.visaExpiry, months);
-        return !s.archived && !finished(s) && "Not yet".equals(s.renewalStatus) && due != null && !due.isAfter(today);
+        return !s.archived && !finished(s) && !complete(s) && "Not yet".equals(s.renewalStatus) && due != null && !due.isAfter(today);
     }
 
     public static boolean passportSoon(Student s, LocalDate today) {

@@ -1,5 +1,5 @@
 @echo off
-rem Student Renewal Reminders - build script (version 3.0)
+rem Student Renewal Reminders - build script (version 3.1)
 rem Double-click this file. It compiles the app and makes the Setup file.
 setlocal enableextensions
 cd /d "%~dp0"
@@ -14,7 +14,7 @@ exit /b
 
 :main
 set "APPNAME=Student Renewal Reminders"
-set "APPVER=3.0"
+set "APPVER=3.1"
 
 echo.
 echo === Student Renewal Reminders: building ===

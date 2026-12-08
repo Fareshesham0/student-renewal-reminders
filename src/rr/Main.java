@@ -1,4 +1,4 @@
-// Student Renewal Reminders - version 3.0
+// Student Renewal Reminders - version 3.1
 package rr;
 
 import javax.swing.*;

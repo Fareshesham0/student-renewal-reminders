@@ -179,7 +179,7 @@ public final class App {
 
         // quick filters and at a glance, side by side
         JPanel quickGroup = Ui.group("Quick filters");
-        for (String name : new String[]{"In Study", "VIVA (PG)", "Waiting for documents", "Submitted to EMGS", "Passport not returned", "Missing documents"}) {
+        for (String name : new String[]{"In Study", "VIVA (PG)", "Today", "Submitted to EMGS", "Passport not returned", "Upcoming reminders"}) {
             JButton b = Ui.button(name, Ui.Kind.QUICK, () -> setQuickFilter(name));
             quickButtons.put(name, b);
             quickGroup.add(b);

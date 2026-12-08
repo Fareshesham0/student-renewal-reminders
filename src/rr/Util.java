@@ -16,7 +16,10 @@ public final class Util {
 
     /** An Excel date number such as 45931 becomes "01/07/2026". Any other text is returned unchanged. */
     public static String excelDateText(String v) {
-        if (v == null || !v.trim().matches("\\d{5}(\\.\\d+)?")) return v == null ? "" : v;
+        if (v == null) return "";
+        // intake dates saved before dates were shown as dd/mm/yyyy ("1 Oct 2025") get the same style, so a new import doesn't see a change
+        if (v.trim().matches("\\d{1,2} [A-Za-z]{3,9} \\d{4}")) { LocalDate t = asDate(parseDate(v.trim())); return t == null ? v : String.format("%02d/%02d/%04d", t.getDayOfMonth(), t.getMonthValue(), t.getYear()); }
+        if (!v.trim().matches("\\d{5}(\\.\\d+)?")) return v;
         LocalDate d = asDate(parseDate(v.trim()));
         return d == null ? v : String.format("%02d/%02d/%04d", d.getDayOfMonth(), d.getMonthValue(), d.getYear());
     }

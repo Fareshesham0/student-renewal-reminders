@@ -132,7 +132,7 @@ public final class App {
         top.add(Ui.gap(8));
 
         // row 1
-        JPanel row1 = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel row1 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, 8, 4));
         editBtn = Ui.button("Edit", this::editSelected);
         removeBtn = Ui.button("Remove", this::removeSelected);
         bulkBtn = Ui.button("Bulk actions", () -> Dialogs.bulk(this, emailable()));
@@ -152,7 +152,7 @@ public final class App {
         top.add(wrapLeft(row1));
 
         // row 2
-        JPanel row2 = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel row2 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, 8, 4));
         draftBtn = Ui.button("Draft email", this::draftEmail);
         notifyBtn = Ui.button("Enable daily notifications", this::toggleNotifications);
         row2.add(Ui.group("Email and reminders", draftBtn, Ui.button("Email templates", () -> Dialogs.templates(this)), Ui.button("Reminder timing", () -> Dialogs.timing(this)), Ui.button("Start due renewals", this::startDueRenewals), notifyBtn));
@@ -182,15 +182,29 @@ public final class App {
             Ui.addAll(cell, v, Ui.label(g[1], Font.PLAIN, 11f, c("#617485")));
             glanceRow.add(cell);
         }
-        JPanel glanceBox = Ui.group("At a glance");
-        glanceBox.setLayout(new BorderLayout());
-        glanceBox.add(glanceRow);
-        JPanel row3 = Ui.panel(new BorderLayout(8, 0));
-        row3.add(quickGroup, BorderLayout.WEST);
-        row3.add(glanceBox, BorderLayout.CENTER);
+        JPanel row3 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, 8, 4));
+        JPanel glanceBox = new JPanel(new BorderLayout()) {
+            // fills the rest of the line next to the quick filters; when there isn't room it moves to its own line
+            @Override public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                Insets in = row3.getInsets();
+                int rest = row3.getWidth() - in.left - in.right - 8 * 3 - quickGroup.getPreferredSize().width;
+                return new Dimension(Math.max(d.width, rest), d.height);
+            }
+        };
+        JPanel glanceGroup = Ui.group("At a glance");
+        glanceGroup.setLayout(new BorderLayout());
+        glanceGroup.add(glanceRow);
+        glanceBox.setOpaque(false);
+        glanceBox.add(glanceGroup);
+        row3.add(quickGroup);
+        row3.add(glanceBox);
         top.add(Ui.gap(6));
         top.add(wrapLeft(row3));
         page.add(top, BorderLayout.NORTH);
+        page.addComponentListener(new ComponentAdapter() {      // re-wrap the button rows when the window changes size
+            @Override public void componentResized(ComponentEvent e) { SwingUtilities.invokeLater(() -> { top.revalidate(); top.repaint(); }); }
+        });
 
         // table
         model = new StudentModel();

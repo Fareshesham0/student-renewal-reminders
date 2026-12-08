@@ -515,11 +515,11 @@ public class DataDialogs {
             g.gridx = 1; grid.add(box, g);
             g.gridx = 2; grid.add(example, g);
         }
-        JCheckBox update = Ui.check("Update students who are already in the list (matched by Student ID, or by name)", false);
+        JCheckBox update = Ui.check("Update students who are already in the list (matched by Student ID, or by name)", true);
         JPanel c = Ui.vbox();
         Ui.addAll(c, Ui.title("Match your columns", 20f), Ui.gap(2),
             Ui.wrap(filename + ": tell the app which column holds each detail. Columns were matched automatically where possible, so you only need to fix the ones that are wrong or missing.", 730, 13f, MUTED), Ui.gap(10), grid, Ui.gap(10), update,
-            Ui.wrap("Updates only change details such as email, phone, country and dates, and only when your file has a value. Application status and documents are never changed.", 700, 12f, MUTED));
+            Ui.wrap("Updates only change details such as email, phone, country and dates, and only when your file has a value. If a student's visa expiry moves to a later date, their next renewal starts automatically: Application status goes back to Not yet, and Complete, email sent and the document checklist are cleared. A student whose Student ID is already in the list is never added twice.", 700, 12f, MUTED));
         JScrollPane mapScroll = new JScrollPane(c);
         mapScroll.setBorder(null); mapScroll.getViewport().setBackground(BG); mapScroll.getVerticalScrollBar().setUnitIncrement(16);
         mapScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -550,7 +550,7 @@ public class DataDialogs {
         DefaultTableModel m = new DefaultTableModel(new String[]{"Review", "Student", "Student ID", "Country", "Missing / will change", "Visa expiry", "Passport number"}, 0) { public boolean isCellEditable(int r, int c) { return false; } };
         for (Importer.Item it : preview) {
             String note;
-            if (it.status.equals("Update")) { List<String> l = new ArrayList<>(); for (String f : it.changes.keySet()) l.add(Importer.PROFILE_LABELS.get(f).toLowerCase(Locale.ROOT)); note = "Updates: " + String.join(", ", l); }
+            if (it.status.equals("Update")) { List<String> l = new ArrayList<>(); for (String f : it.changes.keySet()) l.add(Importer.PROFILE_LABELS.get(f).toLowerCase(Locale.ROOT)); note = "Updates: " + String.join(", ", l) + (it.nextRenewal ? "  (new visa date: next renewal starts)" : ""); }
             else { List<String> l = new ArrayList<>(it.missing); l.addAll(it.invalid); note = l.isEmpty() ? "—" : String.join(", ", l); }
             m.addRow(new Object[]{it.status, it.student.name.isEmpty() ? "(name missing)" : it.student.name, it.student.studentId, it.student.country, note, it.student.visaExpiry, it.student.passportNumber});
         }
@@ -587,7 +587,7 @@ public class DataDialogs {
             d.dispose();
             app.refresh();
             if (!undo.isEmpty()) app.showSaved("Import complete · undo is available");
-            String msg = "Added " + res.added() + " new student record(s)." + (res.updated() > 0 ? "\nUpdated " + res.updated() + " existing student(s)." : "") + "\nSkipped " + (dup + res.skipped()) + " unchanged or duplicate row(s).";
+            String msg = "Added " + res.added() + " new student record(s)." + (res.updated() > 0 ? "\nUpdated " + res.updated() + " existing student(s)." : "") + (res.renewalsStarted() > 0 ? "\nStarted the next renewal for " + res.renewalsStarted() + " student(s) with a new visa date." : "") + "\nSkipped " + (dup + res.skipped()) + " unchanged or duplicate row(s).";
             Ui.info(app.frame, "Import complete", msg);
         };
         JButton main = Ui.button(label, Ui.Kind.PRIMARY, () -> doImport.accept(false));

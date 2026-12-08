@@ -176,6 +176,14 @@ public final class Importer {
         return s;
     }
 
+    /** The saved student with the same Student ID, if the row has one. */
+    static Student sameStudentId(Student st, List<Student> records) {
+        String sid = Util.norm(st.studentId);
+        if (sid.isEmpty()) return null;
+        for (Student r : records) if (Util.norm(r.studentId).equals(sid)) return r;
+        return null;
+    }
+
     public static String identity(String name, String visa, String passport) {
         return Util.norm(name) + "|" + Util.parseDate(visa) + "|" + Util.norm(passport).replace(" ", "");
     }
@@ -217,6 +225,16 @@ public final class Importer {
         public List<String> missing = new ArrayList<>(), invalid = new ArrayList<>();
         public Student match;
         public Map<String, String[]> changes = new LinkedHashMap<>();
+        /** The file moves this student's visa expiry to a later date, so importing starts their next renewal. */
+        public boolean nextRenewal;
+    }
+
+    /** True when the import gives a still-studying student a later visa expiry than the one saved. */
+    static boolean startsNextRenewal(Student record, Map<String, String[]> changes) {
+        String[] v = changes.get("visa_expiry");
+        if (v == null || Util.finished(record)) return false;
+        java.time.LocalDate oldD = Util.asDate(v[0]), newD = Util.asDate(v[1]);
+        return oldD != null && newD != null && newD.isAfter(oldD);
     }
 
     public static List<Item> preview(List<List<String>> rows, Map<String, Integer> mapping, boolean updateExisting, List<Student> records) {
@@ -235,11 +253,16 @@ public final class Importer {
             it.student = st;
             if (st.name.isEmpty()) it.missing.add("Name");
             Student match = updateExisting && !st.name.isEmpty() ? findExisting(st, records) : null;
+            Student sameId = sameStudentId(st, records);
             if (!it.invalid.isEmpty()) it.status = "Invalid date";
             else if (match != null) {
                 it.match = match;
                 it.changes = changes(st, match);
                 it.status = it.changes.isEmpty() ? "Duplicate" : "Update";
+                it.nextRenewal = it.status.equals("Update") && startsNextRenewal(match, it.changes);
+            } else if (sameId != null) {
+                it.match = sameId;   // never add a second copy of a student whose ID is already in the list
+                it.status = "Duplicate";
             } else {
                 String id = identity(st.name, st.visaExpiry, st.passportNumber);
                 boolean dup = known.contains(id);
@@ -251,13 +274,13 @@ public final class Importer {
         return out;
     }
 
-    public record Result(int added, int updated, int skipped) {}
+    public record Result(int added, int updated, int skipped, int renewalsStarted) {}
 
     /** Saves the chosen rows. The undo list is filled so the whole import can be undone. */
     public static Result apply(Store store, List<Item> preview, boolean includeIncomplete, List<Store.UndoItem> undo) {
         Set<String> known = new HashSet<>();
         for (Student r : store.all()) known.add(identity(r.name, r.visaExpiry, r.passportNumber));
-        int added = 0, skipped = 0, updated = 0;
+        int added = 0, skipped = 0, updated = 0, renewed = 0;
         for (Item it : preview) {
             boolean take = it.status.equals("New") || (includeIncomplete && it.status.equals("Incomplete") && !it.student.name.isEmpty());
             if (!take) continue;
@@ -275,12 +298,17 @@ public final class Importer {
             Student rec = store.find(it.match.id);
             if (rec == null) continue;
             Student before = rec.copy();
-            for (Map.Entry<String, String[]> c : it.changes.entrySet()) set(rec, c.getKey(), c.getValue()[1]);
-            for (Map.Entry<String, String[]> c : it.changes.entrySet()) store.record(rec, PROFILE_LABELS.get(c.getKey()), c.getValue()[0], c.getValue()[1]);
+            boolean renew = startsNextRenewal(rec, it.changes);
+            for (Map.Entry<String, String[]> c : it.changes.entrySet()) {
+                if (renew && c.getKey().equals("visa_expiry")) continue;   // handled below together with the reset
+                set(rec, c.getKey(), c.getValue()[1]);
+                store.record(rec, PROFILE_LABELS.get(c.getKey()), c.getValue()[0], c.getValue()[1]);
+            }
+            if (renew) { Dialogs.startNextRenewal(store, rec, it.changes.get("visa_expiry")[1], new ArrayList<>()); renewed++; }
             undo.add(new Store.UndoItem(rec.id, before));
             updated++;
         }
         store.save();
-        return new Result(added, updated, skipped);
+        return new Result(added, updated, skipped, renewed);
     }
 }

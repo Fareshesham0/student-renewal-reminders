@@ -192,9 +192,9 @@ public final class PdfExport {
         if (list.isEmpty()) text(g, "No students added yet.", M + 36, ry + 40, font(Font.PLAIN, 30), MUTED);
 
         // progress (top right)
-        int rx = M + lw + 30, rw = W - M - rx, ph1 = 430;
-        panel(g, rx, py, rw, ph1, "Renewal progress", null);
-        Color[] sc = {GREY, AMBER, TEAL, PURPLE, GREEN};
+        int rx = M + lw + 30, rw = W - M - rx, ph1 = 530;
+        panel(g, rx, py, rw, ph1, "Application status", null);
+        Color[] sc = {GREY, AMBER, TEAL, PURPLE, BROWN, new Color(0x5c, 0x85, 0xb5), GREEN};
         int totalStatus = 0; for (int n : d.statusCounts) totalStatus += n;
         int bx = rx + 36, bw = rw - 72, by = py + 94;
         if (totalStatus > 0) {
@@ -206,7 +206,7 @@ public final class PdfExport {
                 x0 += w;
             }
         } else { g.setColor(LINE); g.fillRect(bx, by, bw, 38); }
-        String[] names = {"Not yet (renewal not started)", "Waiting for documents", "Documents collected", "Submitted to EMGS", "Renewal done"};
+        String[] names = {"Not yet (renewal not started)", "Waiting for documents", "Documents collected", "Submitted to EMGS", "EMGS requested passport", "EMGS issued visa", "Renewal done"};
         for (int i = 0; i < names.length; i++) {
             int y = by + 96 + i * 50;
             g.setColor(sc[i]); g.fillOval(bx, y - 22, 24, 24);
@@ -276,7 +276,7 @@ public final class PdfExport {
             Color dc = days <= 30 ? RED : days <= 90 ? AMBER : MUTED;
             text(g, fit(g, u.name(), font(Font.BOLD, 30), 360), tx + 24, base, font(Font.BOLD, 30), INK);
             text(g, fit(g, u.country().isEmpty() ? "Not set" : u.country(), font(Font.PLAIN, 28), 250), tx + 410, base, font(Font.PLAIN, 28), INK);
-            text(g, u.date() == null ? "Not set" : Util.fmt(u.date()), tx + 680, base, font(Font.PLAIN, 28), INK);
+            text(g, u.date() == null ? "Not set" : Util.fmtDMY(u.date()), tx + 680, base, font(Font.PLAIN, 28), INK);
             text(g, u.date() == null ? "-" : days < 0 ? "expired" : days == 0 ? "today" : days + (days == 1 ? " day" : " days"), tx + 900, base, font(Font.BOLD, 28), dc);
             text(g, fit(g, u.study(), font(Font.PLAIN, 26), 150), tx + 1050, base, font(Font.PLAIN, 26), u.study().startsWith("Defer") ? AMBER : u.study().equals("Study Completed") ? GREEN : u.study().equals("Quitted") ? RED : INK);
             text(g, fit(g, u.status(), font(Font.PLAIN, 26), 330), tx + 1210, base, font(Font.PLAIN, 26), MUTED);

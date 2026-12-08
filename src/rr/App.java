@@ -37,15 +37,15 @@ public final class App {
         for (String m : Util.MONTHS) f.add(m + " renewals");
         FILTERS = f.toArray(new String[0]);
     }
-    static final String[] KEYS = {"tick", "name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_expiry", "passport_returned", "documents", "missing_docs", "personal_email", "gender", "intake_semester", "intake_admission", "programme", "mode"};
-    static final String[] LABELS = {"□ #", "Student", "Student ID", "Country", "Study status", "UniKL email", "HP number", "Home address", "Visa expiry", "Email reminder", "Passport number", "Passport expiry", "Passport returned", "Renewal progress", "Missing documents", "Personal email", "Gender", "Intake semester", "Intake admission", "Programme title", "Mode"};
-    static final int[] WIDTHS = {76, 190, 125, 130, 150, 230, 125, 280, 120, 145, 160, 135, 130, 205, 260, 220, 80, 120, 120, 260, 120};
+    static final String[] KEYS = {"tick", "name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_expiry", "passport_returned", "documents", "complete", "personal_email", "gender", "intake_semester", "intake_admission", "programme", "mode", "online_payment"};
+    static final String[] LABELS = {"□ #", "Student", "Student ID", "Country", "Study status", "UniKL email", "HP number", "Home address", "Visa expiry", "Email reminder", "Passport number", "Passport expiry", "Passport returned", "Application status", "Complete", "Personal email", "Gender", "Intake semester", "Intake admission", "Programme title", "Mode", "Online payment"};
+    static final int[] WIDTHS = {76, 190, 125, 130, 150, 230, 125, 280, 120, 145, 160, 135, 130, 205, 95, 220, 80, 120, 120, 260, 120, 120};
     static final Map<String, String> SORTABLE = Map.ofEntries(Map.entry("name", "Student"), Map.entry("student_id", "Student ID"), Map.entry("study_status", "Study status"),
         Map.entry("visa", "Visa expiry"), Map.entry("documents", "Renewal progress"), Map.entry("country", "Country"), Map.entry("home_address", "Home address"),
         Map.entry("email", "UniKL email"), Map.entry("personal_email", "Personal email"), Map.entry("gender", "Gender"), Map.entry("intake_semester", "Intake semester"),
         Map.entry("intake_admission", "Intake admission"), Map.entry("programme", "Programme title"), Map.entry("mode", "Mode"), Map.entry("passport", "Passport number"),
         Map.entry("passport_expiry", "Passport expiry"), Map.entry("phone", "HP number"));
-    static final Set<String> EDITABLE = Set.of("study_status", "passport_returned", "documents");
+    static final Set<String> EDITABLE = Set.of("study_status", "passport_returned", "documents", "complete", "online_payment", "mode");
 
     public App(Store store) {
         this.store = store;
@@ -427,7 +427,7 @@ public final class App {
             if (Util.hasMissingDocuments(s)) missing++;
             switch (s.renewalStatus) {
                 case "Not yet" -> notYet++; case "Waiting for documents" -> waiting++; case "Collected" -> collected++;
-                case "Submitted to EMGS" -> submitted++; case "Done" -> done++; default -> { }
+                case "Submitted to EMGS", "EMGS request passport", "EMGS issue" -> submitted++; case "Done" -> done++; default -> { }
             }
         }
         Map<String, Integer> counts = new LinkedHashMap<>();
@@ -562,7 +562,7 @@ public final class App {
                 saved.removeIf(k -> !allowed.contains(k));
                 List<String> known = new ArrayList<>();
                 for (Object o : Json.asList(Json.parse(store.get("last_known_columns", "[]")))) known.add(Json.str(o));
-                if (known.isEmpty()) known = new ArrayList<>(Arrays.asList("name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_returned", "documents", "missing_docs"));
+                if (known.isEmpty()) known = new ArrayList<>(Arrays.asList("name", "student_id", "country", "study_status", "email", "phone", "home_address", "visa", "reminder", "passport", "passport_returned", "documents", "complete"));
                 for (String k : order) if (!known.contains(k) && !saved.contains(k)) saved.add(saved.contains("passport") ? saved.indexOf("passport") + 1 : saved.size(), k);
                 if (!saved.contains("name")) saved.add(0, "name");
                 if (!saved.contains("visa")) saved.add("visa");
@@ -608,8 +608,12 @@ public final class App {
         if (idx == 0) { tc.setMaxWidth(90); }
         String key = KEYS[idx];
         if (EDITABLE.contains(key)) {
-            String[] values = key.equals("study_status") ? Util.STUDY_STATUSES : key.equals("passport_returned") ? new String[]{"No", "Yes"} : Util.RENEWAL_STATUSES;
-            tc.setCellEditor(new PopupEditor(values));
+            switch (key) {
+                case "study_status" -> tc.setCellEditor(new PopupEditor(Util.STUDY_STATUSES, false));
+                case "documents" -> tc.setCellEditor(new PopupEditor(Util.RENEWAL_STATUSES, false));
+                case "mode" -> tc.setCellEditor(new PopupEditor(Util.MODES, true));   // pick one or type your own
+                default -> tc.setCellEditor(new PopupEditor(new String[]{"No", "Yes"}, false));   // passport_returned, complete, online_payment
+            }
         }
         return tc;
     }
@@ -692,6 +696,14 @@ public final class App {
         switch (key) {
             case "study_status" -> { label = "Study status"; old = before.studyStatus; if (Arrays.asList(Util.STUDY_STATUSES).contains(value)) s.studyStatus = value; }
             case "passport_returned" -> { label = "Passport returned"; old = before.passportReturned ? "Yes" : "No"; s.passportReturned = value.equals("Yes"); }
+            case "online_payment" -> { label = "Online payment"; old = before.onlinePayment ? "Yes" : "No"; s.onlinePayment = value.equals("Yes"); }
+            case "mode" -> { label = "Mode"; old = before.mode; s.mode = value.trim(); now = value.trim(); }
+            case "complete" -> {
+                label = "Documents complete"; old = Util.missingDocuments(before).isEmpty() ? "Yes" : "No";
+                boolean yes = value.equals("Yes");
+                s.checklistPassportReceived = yes; s.photoReceived = yes; s.formsReceived = yes; s.lastResultReceived = yes; s.otherDocumentsReceived = yes;
+                if (yes) s.customMissingDocuments = "";
+            }
             default -> { label = "Renewal status"; old = before.renewalStatus; if (Arrays.asList(Util.RENEWAL_STATUSES).contains(value)) s.applyStatusFlags(value); }
         }
         store.record(s, label, old, now);
@@ -966,13 +978,14 @@ public final class App {
                 case "intake_admission": return s.intakeAdmission;
                 case "programme": return s.programme;
                 case "mode": return s.mode;
-                case "visa": return Util.visaSoon(s, today) ? "▲ " + s.visaExpiry : s.visaExpiry;
-                case "reminder": return due != null ? Util.fmt(due) : "Add visa date";
+                case "visa": return Util.visaSoon(s, today) ? "▲ " + Util.dmy(s.visaExpiry) : Util.dmy(s.visaExpiry);
+                case "reminder": return due != null ? Util.fmtDMY(due) : "Add visa date";
                 case "passport": return s.passportNumber;
-                case "passport_expiry": return Util.passportSoon(s, today) ? "▲ " + s.passportExpiry : s.passportExpiry;
+                case "passport_expiry": return Util.passportSoon(s, today) ? "▲ " + Util.dmy(s.passportExpiry) : Util.dmy(s.passportExpiry);
                 case "passport_returned": return s.passportReturned ? "Yes" : "No";
                 case "documents": return s.renewalStatus.isEmpty() ? "Waiting for documents" : s.renewalStatus;
-                case "missing_docs": { List<String> m = Util.missingDocuments(s); return m.isEmpty() ? "Complete" : String.join(", ", m); }
+                case "complete": return Util.missingDocuments(s).isEmpty() ? "Yes" : "No";
+                case "online_payment": return s.onlinePayment ? "Yes" : "No";
                 default: return "";
             }
         }
@@ -989,14 +1002,17 @@ public final class App {
 
     /** A combo box editor that opens its list as soon as you click the cell. */
     static final class PopupEditor extends DefaultCellEditor {
-        PopupEditor(String[] values) {
+        private final boolean editable;
+        PopupEditor(String[] values, boolean editable) {
             super(new JComboBox<>(values));
+            this.editable = editable;
+            ((JComboBox<?>) editorComponent).setEditable(editable);
             setClickCountToStart(1);
         }
         @Override public Component getTableCellEditorComponent(JTable t, Object value, boolean sel, int r, int c) {
             @SuppressWarnings("unchecked") JComboBox<String> box = (JComboBox<String>) editorComponent;
             box.setSelectedItem(String.valueOf(value).replace(" ▼", ""));
-            SwingUtilities.invokeLater(() -> { if (box.isShowing()) box.showPopup(); });
+            if (!editable) SwingUtilities.invokeLater(() -> { if (box.isShowing()) box.showPopup(); });   // typeable combos (Mode) let you click and write
             return box;
         }
     }
@@ -1039,8 +1055,7 @@ public final class App {
                     int r = rowAtPoint(e.getPoint()), c = columnAtPoint(e.getPoint());
                     if (r < 0 || c < 0) return;
                     String key = KEYS[getColumnModel().getColumn(c).getModelIndex()];
-                    if (e.getClickCount() == 2 && !EDITABLE.contains(key) && !key.equals("tick") && !key.equals("missing_docs")) Dialogs.details(App.this, model.rows.get(r));
-                    else if (e.getClickCount() == 1 && key.equals("missing_docs") && SwingUtilities.isLeftMouseButton(e)) { setRowSelectionInterval(r, r); Dialogs.missingDocuments(App.this, model.rows.get(r)); }
+                    if (e.getClickCount() == 2 && !EDITABLE.contains(key) && !key.equals("tick")) Dialogs.details(App.this, model.rows.get(r));
                 }
             });
         }
@@ -1075,6 +1090,7 @@ public final class App {
                     default -> { bg = CARD; fg = TEXT; }
                 }
                 if (key.equals("visa") && Util.visaSoon(s, model.today)) { fg = c("#a8323e"); setFont(font(Font.BOLD, 13f)); }
+                if (key.equals("complete") && String.valueOf(value).startsWith("Yes")) { bg = c("#d8f0dc"); fg = c("#174d25"); setFont(font(Font.BOLD, 13f)); }
                 if (sel) { bg = c("#cfe2e8"); fg = TEXT; if (!Theme.dark) bg = bg.darker(); }
                 setBackground(bg);
                 setForeground(fg);

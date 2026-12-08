@@ -12,13 +12,13 @@ public final class Util {
     public static final String[] MONTHS = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
     public static final String[] STUDY_STATUSES = {"In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted"};
     public static final String[] GENDERS = {"", "Female", "Male"};
-    public static final String[] MODES = {"", "By Research", "Other"};
+    public static final String[] MODES = {"", "By Research", "By Course work", "Other"};
 
-    /** An Excel date number such as 45931 becomes "1 Jul 2026". Any other text is returned unchanged. */
+    /** An Excel date number such as 45931 becomes "01/07/2026". Any other text is returned unchanged. */
     public static String excelDateText(String v) {
         if (v == null || !v.trim().matches("\\d{5}(\\.\\d+)?")) return v == null ? "" : v;
         LocalDate d = asDate(parseDate(v.trim()));
-        return d == null ? v : d.getDayOfMonth() + " " + MONTHS[d.getMonthValue() - 1].substring(0, 3) + " " + d.getYear();
+        return d == null ? v : String.format("%02d/%02d/%04d", d.getDayOfMonth(), d.getMonthValue(), d.getYear());
     }
 
     /** Matches a typed or old study status to the current list ("" when unknown). */
@@ -37,14 +37,19 @@ public final class Util {
             default -> "";
         };
     }
-    public static final String[] RENEWAL_STATUSES = {"Not yet", "Waiting for documents", "Collected", "Submitted to EMGS", "Done"};
+    public static final String[] RENEWAL_STATUSES = {"Not yet", "Waiting for documents", "Collected", "Submitted to EMGS", "EMGS request passport", "EMGS issue", "Done"};
     public static final int PASSPORT_WARNING_DAYS = 183;
     public static final Locale EN = Locale.ENGLISH;
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("dd MMM yyyy", EN);
     private static final DateTimeFormatter LONG = DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", EN);
+    private static final DateTimeFormatter DMY = DateTimeFormatter.ofPattern("dd/MM/uuuu", EN);
 
     public static String fmt(LocalDate d) { return d == null ? "" : d.format(SHORT); }
     public static String fmtLong(LocalDate d) { return d.format(LONG); }
+    /** A date as dd/MM/yyyy. */
+    public static String fmtDMY(LocalDate d) { return d == null ? "" : d.format(DMY); }
+    /** A stored date (yyyy-MM-dd) shown as dd/MM/yyyy for the list; any non-date text is returned unchanged. */
+    public static String dmy(String stored) { LocalDate d = asDate(stored); return d == null ? nz(stored) : d.format(DMY); }
     public static String plural(int n, String word) { return n + " " + word + (n == 1 ? "" : "s"); }
     public static String lower(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT); }
     public static String norm(String s) { return s == null ? "" : s.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT); }

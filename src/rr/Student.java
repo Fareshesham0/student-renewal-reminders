@@ -20,7 +20,7 @@ public final class Student {
     }
     public String emailSentDate = "", customMissingDocuments = "";
     public boolean emailSent, documentsReceived, passportReceived, applicationSubmitted, renewalComplete;
-    public boolean passportReturned, archived;
+    public boolean passportReturned, archived, onlinePayment;
     public boolean checklistPassportReceived, photoReceived /* visa copy */, formsReceived /* attendance slip */;
     public boolean otherDocumentsReceived, lastResultReceived;
 
@@ -32,7 +32,7 @@ public final class Student {
         s.emailSentDate = emailSentDate; s.customMissingDocuments = customMissingDocuments;
         s.emailSent = emailSent; s.documentsReceived = documentsReceived; s.passportReceived = passportReceived;
         s.applicationSubmitted = applicationSubmitted; s.renewalComplete = renewalComplete;
-        s.passportReturned = passportReturned; s.archived = archived;
+        s.passportReturned = passportReturned; s.archived = archived; s.onlinePayment = onlinePayment;
         s.checklistPassportReceived = checklistPassportReceived; s.photoReceived = photoReceived;
         s.formsReceived = formsReceived; s.otherDocumentsReceived = otherDocumentsReceived;
         s.lastResultReceived = lastResultReceived;
@@ -47,7 +47,7 @@ public final class Student {
         renewalStatus = status;
         switch (status) {
             case "Collected" -> setFlags(true, true, false, false);
-            case "Submitted to EMGS" -> setFlags(true, true, true, false);
+            case "Submitted to EMGS", "EMGS request passport", "EMGS issue" -> setFlags(true, true, true, false);
             case "Done" -> setFlags(true, true, true, true);
             default -> setFlags(false, false, false, false);
         }
@@ -66,7 +66,7 @@ public final class Student {
         m.put("email_sent", emailSent); m.put("email_sent_date", emailSentDate);
         m.put("documents_received", documentsReceived); m.put("passport_received", passportReceived);
         m.put("application_submitted", applicationSubmitted); m.put("renewal_complete", renewalComplete);
-        m.put("passport_returned", passportReturned); m.put("archived", archived);
+        m.put("passport_returned", passportReturned); m.put("archived", archived); m.put("online_payment", onlinePayment);
         m.put("checklist_passport_received", checklistPassportReceived); m.put("visa_copy_received", photoReceived);
         m.put("attendance_slip_received", formsReceived); m.put("other_documents_received", otherDocumentsReceived);
         m.put("last_result_received", lastResultReceived); m.put("custom_missing_documents", customMissingDocuments);
@@ -89,7 +89,7 @@ public final class Student {
         s.emailSent = bool(m.get("email_sent")); s.documentsReceived = bool(m.get("documents_received"));
         s.passportReceived = bool(m.get("passport_received")); s.applicationSubmitted = bool(m.get("application_submitted"));
         s.renewalComplete = bool(m.get("renewal_complete")); s.passportReturned = bool(m.get("passport_returned"));
-        s.archived = bool(m.get("archived")); s.checklistPassportReceived = bool(m.get("checklist_passport_received"));
+        s.archived = bool(m.get("archived")); s.onlinePayment = bool(m.get("online_payment")); s.checklistPassportReceived = bool(m.get("checklist_passport_received"));
         s.photoReceived = bool(m.get("visa_copy_received")); s.formsReceived = bool(m.get("attendance_slip_received"));
         s.otherDocumentsReceived = bool(m.get("other_documents_received")); s.lastResultReceived = bool(m.get("last_result_received"));
         s.customMissingDocuments = Json.str(m.get("custom_missing_documents"));

@@ -54,11 +54,12 @@ public final class Dialogs extends DataDialogs {
         f.add("Renewal status", renewal);
         JLabel docsHead = Ui.label("Document checklist (tick each item when received)", Font.BOLD, 12f, TEXT);
         JCheckBox cPass = Ui.check("Passport received", s.checklistPassportReceived), cVisa = Ui.check("Visa copy received", s.photoReceived), cSlip = Ui.check("Attendance slip received", s.formsReceived),
-            cResult = Ui.check("Last result received", s.lastResultReceived), cOther = Ui.check("Other required documents", s.otherDocumentsReceived), cReturned = Ui.check("Passport returned to student", s.passportReturned);
+            cResult = Ui.check("Last result received", s.lastResultReceived), cOther = Ui.check("Other required documents", s.otherDocumentsReceived), cReturned = Ui.check("Passport returned to student", s.passportReturned),
+            cOnline = Ui.check("Online payment made", s.onlinePayment);
         JPanel checks = Ui.panel(new GridLayout(3, 2, 8, 2));
         checks.add(cPass); checks.add(cVisa); checks.add(cSlip); checks.add(cResult); checks.add(cOther); checks.add(new JLabel());
         JPanel extra = Ui.vbox();
-        Ui.addAll(extra, Ui.gap(6), docsHead, checks, cReturned, Ui.gap(4), Ui.label("Choose the current renewal step. Study status and address can be changed whenever needed.", Font.PLAIN, 12f, c("#52606d")));
+        Ui.addAll(extra, Ui.gap(6), docsHead, checks, cReturned, cOnline, Ui.gap(4), Ui.label("Choose the current application step. Study status and address can be changed whenever needed.", Font.PLAIN, 12f, c("#52606d")));
         f.addWide(extra);
         Runnable save = () -> {
             String nm = name.getText().trim();
@@ -76,7 +77,7 @@ public final class Dialogs extends DataDialogs {
             t.homeAddress = ""; t.passportNumber = pass.getText().trim(); t.passportExpiry = pe;
             t.notes = notes.getText().trim(); t.customMissingDocuments = custom.getText().trim();
             t.applyStatusFlags((String) renewal.getSelectedItem());
-            t.passportReturned = cReturned.isSelected(); t.checklistPassportReceived = cPass.isSelected(); t.photoReceived = cVisa.isSelected();
+            t.passportReturned = cReturned.isSelected(); t.onlinePayment = cOnline.isSelected(); t.checklistPassportReceived = cPass.isSelected(); t.photoReceived = cVisa.isSelected();
             t.formsReceived = cSlip.isSelected(); t.lastResultReceived = cResult.isSelected(); t.otherDocumentsReceived = cOther.isSelected();
             if (before != null) {
                 st.record(t, "Name", before.name, t.name); st.record(t, "Student ID", before.studentId, t.studentId); st.record(t, "Study status", before.studyStatus, t.studyStatus);
@@ -87,6 +88,7 @@ public final class Dialogs extends DataDialogs {
                 st.record(t, "Passport number", before.passportNumber, t.passportNumber); st.record(t, "Notes", before.notes, t.notes);
                 st.record(t, "Other missing documents", before.customMissingDocuments, t.customMissingDocuments);
                 st.record(t, "Renewal status", before.renewalStatus, t.renewalStatus); st.record(t, "Passport returned", yn(before.passportReturned), yn(t.passportReturned));
+                st.record(t, "Online payment", yn(before.onlinePayment), yn(t.onlinePayment));
                 st.record(t, "Passport received", yn(before.checklistPassportReceived), yn(t.checklistPassportReceived)); st.record(t, "Visa copy received", yn(before.photoReceived), yn(t.photoReceived));
                 st.record(t, "Attendance slip received", yn(before.formsReceived), yn(t.formsReceived)); st.record(t, "Last result received", yn(before.lastResultReceived), yn(t.lastResultReceived));
                 st.record(t, "Other documents received", yn(before.otherDocumentsReceived), yn(t.otherDocumentsReceived));
@@ -123,8 +125,8 @@ public final class Dialogs extends DataDialogs {
             {"Country (citizenship)", dash(r.country)}, {"Student status", dash(r.studyStatus)}, {"Intake semester", dash(r.intakeSemester)}, {"Intake admission", dash(r.intakeAdmission)},
             {"Programme title", dash(r.programme)}, {"Mode", dash(r.mode)}, {"Address 1", dash(r.address1)}, {"Address 2", dash(r.address2)},
             {"City", dash(r.city)}, {"State", dash(r.state)}, {"Postcode", dash(r.postcode)}, {"Home address (combined)", dash(r.fullAddress())},
-            {"Renewal progress", r.renewalStatus.isEmpty() ? "Waiting for documents" : r.renewalStatus}, {"Visa expiry", dash(r.visaExpiry)}, {"Email reminder", due == null ? "—" : Util.fmt(due)},
-            {"Passport number", dash(r.passportNumber)}, {"Passport expiry", dash(r.passportExpiry)}, {"Email sent", !r.emailSentDate.isEmpty() ? r.emailSentDate : yn(r.emailSent)}, {"Passport returned", yn(r.passportReturned)}};
+            {"Application status", r.renewalStatus.isEmpty() ? "Waiting for documents" : r.renewalStatus}, {"Visa expiry", dash(Util.dmy(r.visaExpiry))}, {"Email reminder", due == null ? "—" : Util.fmtDMY(due)},
+            {"Passport number", dash(r.passportNumber)}, {"Passport expiry", dash(Util.dmy(r.passportExpiry))}, {"Email sent", !r.emailSentDate.isEmpty() ? r.emailSentDate : yn(r.emailSent)}, {"Passport returned", yn(r.passportReturned)}, {"Online payment", yn(r.onlinePayment)}};
         JPanel grid = Ui.panel(new GridLayout(0, 2, 16, 6));
         for (String[] v : vals) {
             JPanel cell = Ui.vbox();
@@ -253,7 +255,7 @@ public final class Dialogs extends DataDialogs {
         List<Student> unsent = chosen.stream().filter(s -> !s.emailSent).toList(), active = chosen.stream().filter(s -> !s.archived).toList(), archived = chosen.stream().filter(s -> s.archived).toList();
         JPanel c = Ui.vbox();
         JPanel sr = Ui.panel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        sr.add(Ui.label("Renewal status")); sr.add(status);
+        sr.add(Ui.label("Application status")); sr.add(status);
         JButton applyStatus = Ui.button("Apply status to selected", () -> {
             String target = (String) status.getSelectedItem();
             List<Store.UndoItem> undo = new ArrayList<>();

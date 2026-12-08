@@ -46,7 +46,7 @@ public class DataDialogs {
         {"1.  Import your students", "Click Import on the Student list tab and choose your Excel, CSV or Word file. Match the columns, check the preview, then import. You can import again later to update details such as email or country. Not sure how your file should look? Save a blank Excel template with the button below."},
         {"2.  Check the dashboard", "The Dashboard shows who needs an email today, missing documents, passports expiring soon, visa expiries by month and students by country. Click any card or bar to see those students."},
         {"3.  Send visa emails", "On the Student list, tick the boxes next to the students and click Draft email. Choose a message, check who it goes to, and open the drafts in your email app. Tick 'mark as sent' to remember who has been emailed. Edit your messages under Email templates."},
-        {"4.  Track each renewal", "Click a student's Renewal progress or Missing documents cell to update it. Tick documents as they arrive. When a renewal is Done the student stays in the list (nothing is archived automatically). When the next visa is issued, tick the student and click Next renewal: enter the new visa date and tracking starts again. Use Archive only for students you want to put away."},
+        {"4.  Track each renewal", "Click a student's Application status cell to move it along the steps, and set the Complete and Online payment cells to Yes or No. When a renewal is Done the student stays in the list (nothing is archived automatically). When the next visa is issued, tick the student and click Next renewal: enter the new visa date and tracking starts again. Use Archive only for students you want to put away."},
         {"5.  Send a report", "Click Reports to make an Excel report or a printable page (save it as PDF) for any month."},
         {"6.  Keep your data safe", "The app saves a backup once a day. Click Auto backup to choose a folder on another drive or a USB stick, so a copy survives if this computer fails."},
     };
@@ -88,7 +88,7 @@ public class DataDialogs {
         List<List<Object>> guide = new ArrayList<>();
         String[][] g = {{"STUDENT NAME", "Required. One student per row."}, {"Visa Expiry", "A date such as 2027-03-15 or 15/03/2027 drives the reminders. Any other text is kept as written."},
             {"Passport Expiry", "A date (warned about within about 6 months) or any text."}, {"Country", "The student's country, for example Indonesia. Use the same spelling each time."},
-            {"Student Status", "In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed or Quitted."}, {"Gender", "Female or Male."}, {"Mode", "Anything you like, for example By Research."}, {"Address", "Address 1, Address 2, City, State and Postcode go in their own columns. The app joins them into one Home address."}, {"Email", "EMAIL ADD is the UniKL (student) email. EMAIL1 ADD is the personal email."}, {"Tip", "Extra columns in your own file are fine. You choose which column is which when you import."}};
+            {"Student Status", "In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed or Quitted."}, {"Gender", "Female or Male."}, {"Mode", "By Research or By Course work, or type your own."}, {"Address", "Address 1, Address 2, City, State and Postcode go in their own columns. The app joins them into one Home address."}, {"Email", "EMAIL ADD is the UniKL (student) email. EMAIL1 ADD is the personal email."}, {"Tip", "Extra columns in your own file are fine. You choose which column is which when you import."}};
         for (String[] r : g) guide.add(new ArrayList<>(List.of(r[0], r[1])));
         try {
             Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", headers, new ArrayList<>(), Set.of(18, 19)), new Xlsx.Sheet("How to fill", List.of("Column", "What to put there"), guide)));
@@ -149,7 +149,7 @@ public class DataDialogs {
             {"Visas expiring in " + r.title(), "" + r.expiring().size()}, {"Renewals marked Done in " + r.title(), "" + r.completed().size()}, {"Students emailed in " + r.title(), "" + r.emailsSent()},
             {"Visa emails still to send", "" + r.emailsToSend().size()}, {"Students with missing documents", "" + r.missingCount()}, {"Passports expiring within 6 months", "" + r.passports().size()}};
         rows.addAll(Arrays.asList(base));
-        for (Object[] s : r.statuses()) rows.add(new String[]{"Renewal progress: " + s[0], "" + s[1]});
+        for (Object[] s : r.statuses()) rows.add(new String[]{"Application status: " + s[0], "" + s[1]});
         return rows;
     }
 
@@ -378,7 +378,7 @@ public class DataDialogs {
     }
 
     // ------------------------------------------------------------ export
-    static final List<String> EXPORT_HEADERS = List.of("Name", "Student ID", "Study Status", "Email", "Phone / Extension", "Home Address", "Visa Expiry", "Visa Reminder Date", "Passport Number", "Email Status", "Email Sent Date", "Renewal Status", "Passport Returned", "Documents Received", "Passport Received", "Application Submitted", "Renewal Complete", "Notes", "Checklist Passport Received", "Visa Copy Received", "Attendance Slip Received", "Last Result Received", "Other Required Documents Received", "Additional Missing Documents", "Archived", "Country", "Passport Expiry", "Personal Email", "Gender", "Intake Semester", "Intake Admission", "Programme Title", "Mode", "Address 1", "Address 2", "City", "State", "Postcode");
+    static final List<String> EXPORT_HEADERS = List.of("Name", "Student ID", "Study Status", "Email", "Phone / Extension", "Home Address", "Visa Expiry", "Visa Reminder Date", "Passport Number", "Email Status", "Email Sent Date", "Renewal Status", "Passport Returned", "Documents Received", "Passport Received", "Application Submitted", "Renewal Complete", "Notes", "Checklist Passport Received", "Visa Copy Received", "Attendance Slip Received", "Last Result Received", "Other Required Documents Received", "Additional Missing Documents", "Archived", "Country", "Passport Expiry", "Personal Email", "Gender", "Intake Semester", "Intake Admission", "Programme Title", "Mode", "Address 1", "Address 2", "City", "State", "Postcode", "Online Payment");
 
     public static void export(App app, boolean currentView) {
         List<Student> list = app.store.all();
@@ -396,7 +396,7 @@ public class DataDialogs {
             LocalDate due = Util.reminderDate(s.visaExpiry, months);
             rows.add(new ArrayList<>(Arrays.asList(s.name, s.studentId, s.studyStatus, s.email, s.phone, s.fullAddress(), s.visaExpiry, due == null ? "" : due.toString(), s.passportNumber,
                 s.emailSent ? "Sent" : "Not sent", s.emailSentDate, s.renewalStatus, yn(s.passportReturned), yn(s.documentsReceived), yn(s.passportReceived), yn(s.applicationSubmitted), yn(s.renewalComplete),
-                s.notes, yn(s.checklistPassportReceived), yn(s.photoReceived), yn(s.formsReceived), yn(s.lastResultReceived), yn(s.otherDocumentsReceived), s.customMissingDocuments, yn(s.archived), s.country, s.passportExpiry, s.personalEmail, s.gender, s.intakeSemester, s.intakeAdmission, s.programme, s.mode, s.address1, s.address2, s.city, s.state, s.postcode)));
+                s.notes, yn(s.checklistPassportReceived), yn(s.photoReceived), yn(s.formsReceived), yn(s.lastResultReceived), yn(s.otherDocumentsReceived), s.customMissingDocuments, yn(s.archived), s.country, s.passportExpiry, s.personalEmail, s.gender, s.intakeSemester, s.intakeAdmission, s.programme, s.mode, s.address1, s.address2, s.city, s.state, s.postcode, yn(s.onlinePayment))));
         }
         try {
             String lower = p.getFileName().toString().toLowerCase(Locale.ROOT);
@@ -479,7 +479,7 @@ public class DataDialogs {
         JPanel c = Ui.vbox();
         Ui.addAll(c, Ui.title("Match your columns", 20f), Ui.gap(2),
             Ui.wrap(filename + ": tell the app which column holds each detail. Columns were matched automatically where possible, so you only need to fix the ones that are wrong or missing.", 730, 13f, MUTED), Ui.gap(10), grid, Ui.gap(10), update,
-            Ui.wrap("Updates only change details such as email, phone, country and dates, and only when your file has a value. Renewal progress and documents are never changed.", 700, 12f, MUTED));
+            Ui.wrap("Updates only change details such as email, phone, country and dates, and only when your file has a value. Application status and documents are never changed.", 700, 12f, MUTED));
         JScrollPane mapScroll = new JScrollPane(c);
         mapScroll.setBorder(null); mapScroll.getViewport().setBackground(BG); mapScroll.getVerticalScrollBar().setUnitIncrement(16);
         mapScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);

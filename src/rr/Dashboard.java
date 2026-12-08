@@ -131,7 +131,7 @@ public final class Dashboard extends JPanel {
 
         JPanel right = Ui.panel(new BorderLayout(0, 10));
         Ui.Card progress = new Ui.Card(null);
-        Ui.addAll(progress.body, Ui.title("Renewal progress", 16f), Ui.gap(8));
+        Ui.addAll(progress.body, Ui.title("Application status", 16f), Ui.gap(8));
         pipeline.setPreferredSize(new Dimension(300, 16));
         pipeline.setMaximumSize(new Dimension(Integer.MAX_VALUE, 16));
         progress.body.add(pipeline);
@@ -257,7 +257,7 @@ public final class Dashboard extends JPanel {
             Ui.addAll(l, Ui.label(u.name(), Font.BOLD, 13f, TEXT), Ui.label(u.country().isEmpty() ? "Country not set" : u.country(), Font.PLAIN, 12f, MUTED));
             JPanel r = new JPanel(); r.setLayout(new BoxLayout(r, BoxLayout.Y_AXIS)); r.setOpaque(false);
             long days = java.time.temporal.ChronoUnit.DAYS.between(today, u.d());
-            JLabel date = Ui.label(Util.fmt(u.d()), Font.BOLD, 13f, TEXT);
+            JLabel date = Ui.label(Util.fmtDMY(u.d()), Font.BOLD, 13f, TEXT);
             JLabel cd = Ui.label(days == 0 ? "today" : "in " + Util.plural((int) days, "day"), Font.PLAIN, 12f, days <= 30 ? RED : days <= 90 ? AMBER : MUTED);
             date.setAlignmentX(Component.RIGHT_ALIGNMENT); cd.setAlignmentX(Component.RIGHT_ALIGNMENT);
             r.add(date); r.add(cd);

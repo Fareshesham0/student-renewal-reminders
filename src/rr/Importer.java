@@ -12,7 +12,7 @@ public final class Importer {
         {"passport_expiry", "Passport expiry date"}, {"study_status", "Student status"}, {"gender", "Gender"},
         {"intake_semester", "Intake semester"}, {"intake_admission", "Intake admission"}, {"programme", "Programme title"}, {"mode", "Mode"},
         {"address1", "Address 1"}, {"address2", "Address 2"}, {"city", "City"}, {"state", "State"}, {"postcode", "Postcode"},
-        {"home_address", "Home address (one line)"}, {"notes", "Notes"}, {"renewal_status", "Renewal status"},
+        {"home_address", "Home address (one line)"}, {"notes", "Notes"}, {"renewal_status", "Application status"}, {"online_payment", "Online payment"},
     };
 
     public static final String[] PROFILE_FIELDS = {"name", "student_id", "country", "email", "personal_email", "phone", "visa_expiry", "passport_number", "passport_expiry", "study_status", "gender", "intake_semester", "intake_admission", "programme", "mode", "address1", "address2", "city", "state", "postcode", "notes"};
@@ -57,6 +57,7 @@ public final class Importer {
         h("application_submitted", "applicationsubmitted");
         h("renewal_complete", "renewalcomplete");
         h("passport_returned", "passportreturned passportgiventostudent");
+        h("online_payment", "onlinepayment paidonline onlinepaid paymentonline onlinepay");
         h("archived", "archived isarchived");
         h("checklist_passport_received", "checklistpassportreceived passportdocumentreceived originalpassportreceived");
         h("photo_received", "visacopyreceived visacopy photoreceived photo photodocumentreceived");
@@ -68,7 +69,7 @@ public final class Importer {
 
     private static void h(String field, String aliases) { HEADERS.put(field, new HashSet<>(Arrays.asList(aliases.split(" ")))); }
 
-    private static final Set<String> BOOLEAN_FIELDS = Set.of("email_sent", "documents_received", "passport_received", "application_submitted", "renewal_complete", "passport_returned", "archived", "checklist_passport_received", "photo_received", "forms_received", "other_documents_received", "last_result_received");
+    private static final Set<String> BOOLEAN_FIELDS = Set.of("email_sent", "documents_received", "passport_received", "application_submitted", "renewal_complete", "passport_returned", "archived", "checklist_passport_received", "photo_received", "forms_received", "other_documents_received", "last_result_received", "online_payment");
 
     public static String cleanHeader(String v) { return Util.nz(v).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
 
@@ -146,7 +147,8 @@ public final class Importer {
                     case "renewal_complete" -> s.renewalComplete = b; case "passport_returned" -> s.passportReturned = b;
                     case "archived" -> s.archived = b; case "checklist_passport_received" -> s.checklistPassportReceived = b;
                     case "photo_received" -> s.photoReceived = b; case "forms_received" -> s.formsReceived = b;
-                    case "other_documents_received" -> s.otherDocumentsReceived = b; default -> s.lastResultReceived = b;
+                    case "other_documents_received" -> s.otherDocumentsReceived = b; case "last_result_received" -> s.lastResultReceived = b;
+                    case "online_payment" -> s.onlinePayment = b; default -> { }
                 }
             } else if (field.equals("renewal_status")) {
                 s.renewalStatus = switch (raw.toLowerCase(Locale.ROOT)) {
@@ -154,6 +156,8 @@ public final class Importer {
                     case "waiting for documents", "waiting for docs" -> "Waiting for documents";
                     case "collected", "documents collected" -> "Collected";
                     case "submitted to emgs", "submitted" -> "Submitted to EMGS";
+                    case "emgs request passport", "emgs requested passport", "request passport" -> "EMGS request passport";
+                    case "emgs issue", "emgs issued", "emgs issued visa" -> "EMGS issue";
                     case "done", "renewal complete", "complete" -> "Done";
                     default -> "";
                 };

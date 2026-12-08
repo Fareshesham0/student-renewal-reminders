@@ -50,6 +50,7 @@ public final class Dashboard extends JPanel {
         Ui.addAll(titles, Ui.title("Dashboard", 26f), subtitle);
         header.add(titles, BorderLayout.WEST);
         JPanel actions = Ui.panel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        for (JButton b : app.sizeButtons()) actions.add(b);
         actions.add(Ui.button("? How to use", () -> Dialogs.help(app)));
         actions.add(Ui.button(app.themeButtonText(), app::toggleTheme));
         actions.add(Ui.button("Export PDF", app::exportDashboardPdf));

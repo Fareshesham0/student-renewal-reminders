@@ -46,7 +46,25 @@ public final class Theme {
         return Font.SANS_SERIF;
     }
 
-    public static Font font(int style, float size) { return new Font(fontName, style, 1).deriveFont(style, size); }
+    /** Size of text, buttons and rows: 1.0 = normal. Smaller on small or zoomed screens so the layout fits. */
+    public static float zoom = 1f;
+    public static final float ZOOM_MIN = 0.7f, ZOOM_MAX = 1.3f;
+
+    public static Font font(int style, float size) { return new Font(fontName, style, 1).deriveFont(style, size * zoom); }
+
+    /** A pixel size scaled by the current zoom. */
+    public static int px(int n) { return Math.max(1, Math.round(n * zoom)); }
+
+    /** The size that makes the main screen fit this computer's screen like it does on a full-HD screen at 100%. */
+    public static float autoZoom() {
+        try {
+            GraphicsConfiguration gc = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+            Rectangle b = gc.getBounds();
+            Insets in = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+            float w = b.width - in.left - in.right;
+            return Math.max(0.72f, Math.min(1f, w / 1780f));
+        } catch (Exception e) { return 1f; }
+    }
 
     /** Installs the look and feel and colours for the current theme. Call before building any window. */
     public static void install() {

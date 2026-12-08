@@ -25,6 +25,8 @@ public final class App {
     private JLabel status, saveNotice, backupNotice;
     private JButton editBtn, removeBtn, bulkBtn, nextBtn, draftBtn, sentBtn, archiveBtn, historyBtn, detailsBtn, notesBtn, undoBtn, notifyBtn;
     private JScrollPane tableScroll;
+    private Collapser topPort;
+    private JButton showTopBtn;
     private boolean loading;
     private String sortColumn;
     private boolean sortReverse;
@@ -50,6 +52,7 @@ public final class App {
     public App(Store store) {
         this.store = store;
         Theme.apply(store.get("theme", "light").equals("dark"));
+        Theme.zoom = zoomSetting();
         Theme.install();
         sortColumn = store.get("last_sort_column", "");
         if (!SORTABLE.containsKey(sortColumn)) sortColumn = "";
@@ -62,6 +65,13 @@ public final class App {
         frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
         Images.apply(frame);
         frame.addWindowListener(new WindowAdapter() { public void windowClosing(WindowEvent e) { close(); } });
+        // Ctrl + / Ctrl - change the size of everything, Ctrl 0 goes back to the automatic size
+        JRootPane root = frame.getRootPane();
+        String[][] keys = {{"ctrl EQUALS", "bigger"}, {"ctrl PLUS", "bigger"}, {"ctrl ADD", "bigger"}, {"ctrl MINUS", "smaller"}, {"ctrl SUBTRACT", "smaller"}, {"ctrl 0", "auto"}, {"ctrl NUMPAD0", "auto"}};
+        for (String[] k : keys) root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(k[0]), k[1]);
+        root.getActionMap().put("bigger", new AbstractAction() { public void actionPerformed(ActionEvent e) { changeZoom(0.05f); } });
+        root.getActionMap().put("smaller", new AbstractAction() { public void actionPerformed(ActionEvent e) { changeZoom(-0.05f); } });
+        root.getActionMap().put("auto", new AbstractAction() { public void actionPerformed(ActionEvent e) { changeZoom(0f); } });
         buildUi();
         refresh();
         new javax.swing.Timer(60_000, e -> refreshIfNewDay()).start();
@@ -109,8 +119,8 @@ public final class App {
     private JPanel buildListPage() {
         JPanel page = new JPanel(new BorderLayout());
         page.setBackground(BG);
-        JPanel top = Ui.vbox();
-        top.setBorder(BorderFactory.createEmptyBorder(12, 18, 6, 18));
+        JPanel top = new ScrollTop();
+        top.setBorder(BorderFactory.createEmptyBorder(Theme.px(12), 18, Theme.px(6), 18));
 
         JPanel heading = Ui.panel(new BorderLayout());
         JPanel titles = Ui.vbox();
@@ -125,6 +135,7 @@ public final class App {
         legend.setAlignmentX(Component.LEFT_ALIGNMENT);
         heading.add(titles, BorderLayout.WEST);
         JPanel right = Ui.panel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        for (JButton b : sizeButtons()) right.add(b);
         right.add(Ui.button("? How to use", () -> Dialogs.help(this)));
         right.add(Ui.button(themeButtonText(), this::toggleTheme));
         heading.add(right, BorderLayout.EAST);
@@ -132,7 +143,7 @@ public final class App {
         top.add(Ui.gap(8));
 
         // row 1
-        JPanel row1 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, 8, 4));
+        JPanel row1 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, Theme.px(8), Theme.px(4)));
         editBtn = Ui.button("Edit", this::editSelected);
         removeBtn = Ui.button("Remove", this::removeSelected);
         bulkBtn = Ui.button("Bulk actions", () -> Dialogs.bulk(this, emailable()));
@@ -152,7 +163,7 @@ public final class App {
         top.add(wrapLeft(row1));
 
         // row 2
-        JPanel row2 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, 8, 4));
+        JPanel row2 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, Theme.px(8), Theme.px(4)));
         draftBtn = Ui.button("Draft email", this::draftEmail);
         notifyBtn = Ui.button("Enable daily notifications", this::toggleNotifications);
         row2.add(Ui.group("Email and reminders", draftBtn, Ui.button("Email templates", () -> Dialogs.templates(this)), Ui.button("Reminder timing", () -> Dialogs.timing(this)), Ui.button("Start due renewals", this::startDueRenewals), notifyBtn));
@@ -182,13 +193,13 @@ public final class App {
             Ui.addAll(cell, v, Ui.label(g[1], Font.PLAIN, 11f, c("#617485")));
             glanceRow.add(cell);
         }
-        JPanel row3 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, 8, 4));
+        JPanel row3 = Ui.panel(new Ui.WrapLayout(FlowLayout.LEFT, Theme.px(8), Theme.px(4)));
         JPanel glanceBox = new JPanel(new BorderLayout()) {
             // fills the rest of the line next to the quick filters; when there isn't room it moves to its own line
             @Override public Dimension getPreferredSize() {
                 Dimension d = super.getPreferredSize();
                 Insets in = row3.getInsets();
-                int rest = row3.getWidth() - in.left - in.right - 8 * 3 - quickGroup.getPreferredSize().width;
+                int rest = row3.getWidth() - in.left - in.right - Theme.px(8) * 3 - quickGroup.getPreferredSize().width;
                 return new Dimension(Math.max(d.width, rest), d.height);
             }
         };
@@ -201,7 +212,8 @@ public final class App {
         row3.add(glanceBox);
         top.add(Ui.gap(6));
         top.add(wrapLeft(row3));
-        page.add(top, BorderLayout.NORTH);
+        topPort = new Collapser(top);
+        page.add(topPort, BorderLayout.NORTH);
         page.addComponentListener(new ComponentAdapter() {      // re-wrap the button rows when the window changes size
             @Override public void componentResized(ComponentEvent e) { SwingUtilities.invokeLater(() -> { top.revalidate(); top.repaint(); }); }
         });
@@ -210,10 +222,15 @@ public final class App {
         model = new StudentModel();
         table = new StudentTable(model);
         tableScroll = Ui.scroll(table);
+        hookToolbarScrolling();
         JPanel hint = Ui.panel(new BorderLayout());
         hint.setBorder(BorderFactory.createEmptyBorder(0, 18, 4, 18));
         hint.add(Ui.label("Tick the boxes to pick students. Hold Ctrl or Shift to select several rows.", Font.PLAIN, 12f, c("#52606d")), BorderLayout.WEST);
         JPanel nav = Ui.panel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        showTopBtn = Ui.button("▲ Show toolbar", () -> topPort.setOffset(0));
+        showTopBtn.setToolTipText("Bring back the buttons and filters (or scroll up to the top of the list)");
+        showTopBtn.setVisible(false);
+        nav.add(showTopBtn);
         nav.add(Ui.button("◄ Left", () -> scrollColumns(-1)));
         nav.add(Ui.button("Columns", () -> Dialogs.columns(this)));
         nav.add(Ui.button("Right ►", () -> scrollColumns(1)));
@@ -584,7 +601,7 @@ public final class App {
             }
         } catch (RuntimeException ignored) { }
         Map<String, Integer> widths = new HashMap<>();
-        try { for (Map.Entry<String, Object> e : Json.asMap(Json.parse(store.get("last_column_widths", "{}"))).entrySet()) widths.put(e.getKey(), Math.max(80, Math.min(900, (int) Double.parseDouble(Json.str(e.getValue()))))); }
+        try { for (Map.Entry<String, Object> e : Json.asMap(Json.parse(store.get("last_column_widths", "{}"))).entrySet()) widths.put(e.getKey(), Math.max(Theme.px(70), Math.min(900, (int) Math.round(Double.parseDouble(Json.str(e.getValue())) * Theme.zoom)))); }   // widths are saved at size 100%
         catch (RuntimeException ignored) { }
         applyColumns(order, widths, false);
     }
@@ -604,10 +621,10 @@ public final class App {
         }
         table.setAutoCreateColumnsFromModel(false);
         TableColumnModel cm = new DefaultTableColumnModel();
-        cm.addColumn(makeColumn(0, 76));
+        cm.addColumn(makeColumn(0, Theme.px(76)));
         for (String key : order) {
             int idx = Arrays.asList(KEYS).indexOf(key);
-            if (idx > 0) cm.addColumn(makeColumn(idx, w.getOrDefault(key, WIDTHS[idx])));
+            if (idx > 0) cm.addColumn(makeColumn(idx, w.getOrDefault(key, Theme.px(WIDTHS[idx]))));
         }
         table.setColumnModel(cm);
         table.getTableHeader().setColumnModel(cm);
@@ -616,10 +633,10 @@ public final class App {
 
     private TableColumn makeColumn(int idx, int width) {
         TableColumn tc = new TableColumn(idx, width);
-        tc.setMinWidth(idx == 0 ? 76 : 60);
+        tc.setMinWidth(idx == 0 ? Theme.px(76) : Theme.px(50));
         tc.setHeaderValue(model.getColumnName(idx));
         tc.setCellRenderer(table.renderer);
-        if (idx == 0) { tc.setMaxWidth(90); }
+        if (idx == 0) { tc.setMaxWidth(Theme.px(90)); }
         String key = KEYS[idx];
         if (EDITABLE.contains(key)) {
             switch (key) {
@@ -641,7 +658,7 @@ public final class App {
         store.set("last_known_columns", Json.stringify(new ArrayList<Object>(Arrays.asList(KEYS).subList(1, KEYS.length))));
         Map<String, Object> widths = new LinkedHashMap<>();
         TableColumnModel cm = table.getColumnModel();
-        for (int i = 1; i < cm.getColumnCount(); i++) widths.put(KEYS[cm.getColumn(i).getModelIndex()], cm.getColumn(i).getWidth());
+        for (int i = 1; i < cm.getColumnCount(); i++) widths.put(KEYS[cm.getColumn(i).getModelIndex()], Math.round(cm.getColumn(i).getWidth() / Theme.zoom));
         store.set("last_column_widths", Json.stringify(widths));
         store.save();
     }
@@ -666,6 +683,7 @@ public final class App {
     }
 
     public void showList(String filter, String country, String search) {
+        if (topPort != null) topPort.setOffset(0);
         loading = true;
         filterBox.setSelectedItem(filter);
         countryBox.setSelectedItem(country == null ? "All countries" : country);
@@ -830,10 +848,43 @@ public final class App {
         boolean toDark = !Theme.dark;
         store.set("theme", toDark ? "dark" : "light");
         store.save();
+        Theme.apply(toDark);
+        rebuild();
+    }
+
+    // ------------------------------------------------------------ size of text and buttons
+    /** The saved size, or the automatic one that fits this screen. */
+    float zoomSetting() {
+        String z = store.get("ui_zoom", "auto");
+        if (!z.equals("auto")) try { return Math.max(Theme.ZOOM_MIN, Math.min(Theme.ZOOM_MAX, Float.parseFloat(z))); } catch (NumberFormatException ignored) { }
+        return Theme.autoZoom();
+    }
+
+    /** delta > 0 bigger, delta < 0 smaller, 0 = back to automatic. */
+    void changeZoom(float delta) {
+        float z = delta == 0 ? Theme.autoZoom() : Math.max(Theme.ZOOM_MIN, Math.min(Theme.ZOOM_MAX, Math.round((Theme.zoom + delta) * 20) / 20f));
+        if (delta != 0 && Math.abs(z - Theme.zoom) < 0.001f) return;
+        saveViewState();
+        store.set("ui_zoom", delta == 0 ? "auto" : String.valueOf(z));
+        store.save();
+        Theme.zoom = z;
+        rebuild();
+        showSaved("Size " + Math.round(z * 100) + "%" + (delta == 0 ? " (automatic)" : "") + "  ·  Ctrl + / Ctrl - to change, Ctrl 0 for automatic");
+    }
+
+    /** Smaller / bigger buttons shown at the top right of both tabs. */
+    JButton[] sizeButtons() {
+        JButton minus = Ui.button("A−", () -> changeZoom(-0.05f)), plus = Ui.button("A+", () -> changeZoom(0.05f));
+        minus.setToolTipText("Make text and buttons smaller (Ctrl -)");
+        plus.setToolTipText("Make text and buttons bigger (Ctrl +). Ctrl 0 = automatic size for this screen");
+        return new JButton[]{minus, plus};
+    }
+
+    /** Builds the whole window again (after a theme or size change), keeping the tab, search and country. */
+    private void rebuild() {
         int tab = tabs.getSelectedIndex();
         String search = searchField.getText();
         Object country = countryBox.getSelectedItem();
-        Theme.apply(toDark);
         Theme.install();
         buildUi();
         loading = true;
@@ -949,6 +1000,56 @@ public final class App {
     /** The how-to guide opens on the very first run only, or every start if the user ticks the box. */
     boolean helpOnStart() { return !store.get("help_seen", "0").equals("1") || store.get("show_help_on_start", "0").equals("1"); }
 
+    // ------------------------------------------------------------ toolbar that scrolls away
+    /** Scrolling down the list first slides the buttons and filters up out of view, then scrolls the students.
+     *  Scrolling back up to the top of the list brings them back. */
+    private void hookToolbarScrolling() {
+        JScrollBar v = tableScroll.getVerticalScrollBar();
+        MouseWheelListener[] normal = tableScroll.getMouseWheelListeners();
+        for (MouseWheelListener l : normal) tableScroll.removeMouseWheelListener(l);
+        tableScroll.addMouseWheelListener(e -> {
+            int dy = (int) Math.round(e.getPreciseWheelRotation() * 40);
+            if (!e.isShiftDown() && dy != 0) {
+                if (dy > 0 && topPort.offset < topPort.max()) { topPort.setOffset(topPort.offset + dy); e.consume(); return; }
+                if (dy < 0 && v.getValue() == 0 && topPort.offset > 0) { topPort.setOffset(topPort.offset + dy); e.consume(); return; }
+            }
+            for (MouseWheelListener l : normal) l.mouseWheelMoved(e);
+        });
+        // dragging the scroll bar or moving with the keyboard also tucks the toolbar away
+        v.addAdjustmentListener(e -> { if (v.getValue() > 0 && topPort.offset < topPort.max()) SwingUtilities.invokeLater(() -> topPort.setOffset(topPort.max())); });
+        // scrolling over the toolbar itself moves it too
+        topPort.addMouseWheelListener(e -> topPort.setOffset(topPort.offset + (int) Math.round(e.getPreciseWheelRotation() * 40)));
+    }
+
+    /** A column of toolbar rows that always takes the full width of the window. */
+    static final class ScrollTop extends JPanel implements Scrollable {
+        ScrollTop() { setLayout(new BoxLayout(this, BoxLayout.Y_AXIS)); setOpaque(false); }
+        public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
+        public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return 64; }
+        public boolean getScrollableTracksViewportWidth() { return true; }
+        public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
+    /** Shows the toolbar with its top part hidden by "offset" pixels (0 = all of it, max = none of it). */
+    final class Collapser extends JViewport {
+        int offset;
+        Collapser(JComponent view) { setView(view); setOpaque(true); setBackground(BG); }
+        int max() { return getView().getPreferredSize().height; }
+        @Override public Dimension getPreferredSize() { Dimension d = getView().getPreferredSize(); return new Dimension(d.width, Math.max(0, d.height - offset)); }
+        @Override public void doLayout() { super.doLayout(); setViewPosition(new Point(0, Math.min(offset, max()))); }
+        void setOffset(int o) {
+            o = Math.max(0, Math.min(max(), o));
+            if (o == offset) return;
+            offset = o;
+            if (showTopBtn != null) showTopBtn.setVisible(offset > 0);
+            revalidate();
+            repaint();
+            Container p = getParent();
+            if (p != null) { p.revalidate(); p.repaint(); }
+        }
+    }
+
     // ------------------------------------------------------------ table classes
     final class StudentModel extends AbstractTableModel {
         List<Student> rows = new ArrayList<>();
@@ -1040,7 +1141,7 @@ public final class App {
             setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
             putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
             setFont(font(Font.PLAIN, 13f));
-            getTableHeader().setPreferredSize(new Dimension(100, 34));
+            getTableHeader().setPreferredSize(new Dimension(100, Theme.px(34)));
             getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) updateButtons(); });
             getTableHeader().addMouseListener(new MouseAdapter() {
                 @Override public void mouseClicked(MouseEvent e) {

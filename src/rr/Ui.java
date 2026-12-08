@@ -23,7 +23,7 @@ public final class Ui {
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             boolean strong = kind == Kind.PRIMARY || kind == Kind.QUICK_ACTIVE;
             setFont(Theme.font(strong ? Font.BOLD : Font.PLAIN, strong ? 13f : 12f));
-            setBorder(BorderFactory.createEmptyBorder(kind == Kind.PRIMARY ? 8 : 6, kind == Kind.PRIMARY ? 16 : 12, kind == Kind.PRIMARY ? 8 : 6, kind == Kind.PRIMARY ? 16 : 12));
+            setBorder(BorderFactory.createEmptyBorder(Theme.px(kind == Kind.PRIMARY ? 8 : 6), Theme.px(kind == Kind.PRIMARY ? 16 : 12), Theme.px(kind == Kind.PRIMARY ? 8 : 6), Theme.px(kind == Kind.PRIMARY ? 16 : 12)));
             addMouseListener(new MouseAdapter() {
                 public void mouseEntered(MouseEvent e) { hover = true; repaint(); }
                 public void mouseExited(MouseEvent e) { hover = false; repaint(); }
@@ -277,11 +277,11 @@ public final class Ui {
     }
 
     public static JPanel group(String title, JComponent... items) {
-        JPanel p = panel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        JPanel p = panel(new FlowLayout(FlowLayout.LEFT, Theme.px(6), Theme.px(2)));
         TitledBorder tb = BorderFactory.createTitledBorder(BorderFactory.createLineBorder(Theme.BORDER), " " + title + " ");
         tb.setTitleFont(Theme.font(Font.BOLD, 11f));
         tb.setTitleColor(Theme.c("#334e68"));
-        p.setBorder(BorderFactory.createCompoundBorder(tb, BorderFactory.createEmptyBorder(2, 4, 4, 4)));
+        p.setBorder(BorderFactory.createCompoundBorder(tb, BorderFactory.createEmptyBorder(Theme.px(2), Theme.px(4), Theme.px(4), Theme.px(4))));
         for (JComponent c : items) p.add(c);
         return p;
     }
@@ -315,7 +315,8 @@ public final class Ui {
     }
 
     public static void table(JTable t) {
-        t.setRowHeight(30);
+        t.setRowHeight(Theme.px(30));
+        t.getTableHeader().setFont(Theme.font(Font.BOLD, 12f));
         t.setShowGrid(false);
         t.setShowHorizontalLines(true);
         t.setGridColor(Theme.BORDER);

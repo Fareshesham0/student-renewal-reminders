@@ -420,6 +420,46 @@ public class DataDialogs {
 
     private static String yn(boolean b) { return b ? "Yes" : "No"; }
 
+    // ------------------------------------------------------------ quick filters
+    /** Pick which filters appear as Quick filter buttons. New ticks go to the end of the row. */
+    public static void quickFilters(App app) {
+        JDialog d = Ui.dialog(app.frame, "Quick filters", 380, 640);
+        List<String> chosen = new ArrayList<>(app.quickFilterNames());
+        Map<String, JCheckBox> boxes = new LinkedHashMap<>();
+        JLabel count = Ui.muted(" ");
+        Runnable upd = () -> count.setText(chosen.size() + " of " + App.MAX_QUICK + " chosen");
+        JPanel list = Ui.vbox();
+        for (String f : App.FILTERS) {
+            JCheckBox cb = Ui.check(f, chosen.contains(f));
+            cb.addActionListener(e -> {
+                if (cb.isSelected()) {
+                    if (chosen.size() >= App.MAX_QUICK) { cb.setSelected(false); Ui.info(d, "Up to " + App.MAX_QUICK, "You can have up to " + App.MAX_QUICK + " quick filters. Untick one first."); return; }
+                    chosen.add(f);
+                } else chosen.remove(f);
+                upd.run();
+            });
+            boxes.put(f, cb);
+            Ui.addAll(list, cb);
+        }
+        upd.run();
+        JPanel c = new JPanel(new BorderLayout(0, 8));
+        c.setOpaque(false);
+        JPanel head = Ui.vbox();
+        Ui.addAll(head, Ui.title("Choose your quick filters", 17f), Ui.muted("They appear as buttons on the Student list, in the order you tick them."), count);
+        c.add(head, BorderLayout.NORTH);
+        JScrollPane sp = Ui.scroll(list);
+        sp.getViewport().setBackground(BG);
+        c.add(sp, BorderLayout.CENTER);
+        Ui.dialogBody(d, c, Ui.button("Cancel", d::dispose),
+            Ui.button("Reset to default", () -> { chosen.clear(); chosen.addAll(App.DEFAULT_QUICK); boxes.forEach((k, b) -> b.setSelected(chosen.contains(k))); upd.run(); }),
+            Ui.button("Save", Ui.Kind.PRIMARY, () -> {
+                if (chosen.isEmpty()) { Ui.info(d, "Pick at least one", "Tick at least one filter, or click Reset to default."); return; }
+                d.dispose();
+                app.setQuickFilters(new ArrayList<>(chosen));
+            }));
+        d.setVisible(true);
+    }
+
     // ------------------------------------------------------------ columns
     public static void columns(App app) {
         JDialog d = Ui.dialog(app.frame, "Choose columns", 340, 560);

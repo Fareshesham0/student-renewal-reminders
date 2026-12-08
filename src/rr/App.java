@@ -179,11 +179,14 @@ public final class App {
 
         // quick filters and at a glance, side by side
         JPanel quickGroup = Ui.group("Quick filters");
-        for (String name : new String[]{"In Study", "VIVA (PG)", "Today", "Submitted to EMGS", "Passport not returned", "Upcoming reminders"}) {
+        for (String name : quickFilterNames()) {
             JButton b = Ui.button(name, Ui.Kind.QUICK, () -> setQuickFilter(name));
             quickButtons.put(name, b);
             quickGroup.add(b);
         }
+        JButton editQuick = Ui.button("Edit…", () -> Dialogs.quickFilters(this));
+        editQuick.setToolTipText("Choose which filters appear here");
+        quickGroup.add(editQuick);
         JPanel glanceRow = Ui.panel(new GridLayout(1, 6, 14, 0));
         String[][] gl = {{"reminders", "Due"}, {"missing", "Need docs"}, {"waiting", "Waiting"}, {"collected", "Collected"}, {"submitted", "Submitted"}, {"done", "Done"}};
         for (String[] g : gl) {
@@ -678,6 +681,26 @@ public final class App {
     String sortColumn() { return sortColumn; }
     boolean sortReverse() { return sortReverse; }
 
+    static final List<String> DEFAULT_QUICK = List.of("In Study", "VIVA (PG)", "Today", "Submitted to EMGS", "Passport not returned", "Upcoming reminders");
+    static final int MAX_QUICK = 8;
+
+    /** The filters shown as Quick filter buttons, in the order the user chose (Edit… button). */
+    List<String> quickFilterNames() {
+        List<String> out = new ArrayList<>();
+        try { for (Object o : Json.asList(Json.parse(store.get("quick_filters", "[]")))) { String n = Json.str(o); if (Arrays.asList(FILTERS).contains(n) && !out.contains(n)) out.add(n); } }
+        catch (RuntimeException ignored) { }
+        if (out.isEmpty()) out.addAll(DEFAULT_QUICK);
+        return out.size() > MAX_QUICK ? out.subList(0, MAX_QUICK) : out;
+    }
+
+    void setQuickFilters(List<String> names) {
+        saveViewState();
+        store.set("quick_filters", Json.stringify(new ArrayList<Object>(names)));
+        store.save();
+        rebuild();
+        showSaved("Quick filters updated");
+    }
+
     void setQuickFilter(String name) {
         filterBox.setSelectedItem(name);
     }
@@ -881,7 +904,7 @@ public final class App {
     }
 
     /** Builds the whole window again (after a theme or size change), keeping the tab, search and country. */
-    private void rebuild() {
+    void rebuild() {
         int tab = tabs.getSelectedIndex();
         String search = searchField.getText();
         Object country = countryBox.getSelectedItem();

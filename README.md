@@ -21,11 +21,11 @@ Needs JDK 21 (and WiX Toolset 3.14 for the installer). On Windows, double-click 
 Output: `dist\Student Renewal Reminders\` (portable app) and `dist\setup\` (installer).
 
 ## Automatic builds on GitHub
-Push a tag such as `v3.0` (or run the workflow by hand from the **Actions** tab). The workflow in `.github/workflows/build-installer.yml` builds the installer on a Windows runner and attaches it to a Release.
+Push a tag such as `v3.1` (or run the workflow by hand from the **Actions** tab). The workflow in `.github/workflows/build-installer.yml` builds the installer on a Windows runner and attaches it to a Release.
 
 ```
-git tag v3.0
-git push origin v3.0
+git tag v3.1
+git push origin v3.1
 ```
 
 ## Privacy
@@ -33,5 +33,15 @@ Student data lives in `%APPDATA%\StudentRenewalReminders` on the user's PC and i
 
 See `docs/USER_GUIDE.txt` for the user guide and `PROJECT_NOTES.md` for design decisions.
 
-## New column layout (3.1)
-Import files can have a title line and blank line above the headings; the header row is found automatically. Supported columns: student ID, name, citizenship, passport number, gender, intake semester and admission, programme title, mode, student status, address parts (joined into one Home address), HP number, UniKL email, personal email, passport expiry and visa expiry (dates or any text).
+## What's new in 3.1
+- **New import layout**: title line and blank line above the headings are found automatically. Columns: student ID, name, citizenship, passport number, gender, intake semester and admission, programme title, mode, student status, address parts (joined into one Home address), HP number, UniKL email, personal email, passport expiry and visa expiry (dates or any text).
+- **Study statuses**: In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed, Quitted. Study Completed and Quitted show green and get no reminders.
+- **Complete (Yes/No)** replaces the Missing documents column. Complete = Yes is the only thing that finishes a renewal: the row turns green and the student leaves the reminder lists.
+- **Application status** (was Renewal progress) is a label only, with two new steps: EMGS request passport and EMGS issue. Choosing Done does not remove a student from the reminders.
+- **Online payment** column (Yes/No).
+- **Mode** can be picked (By Research, By Course work, Other) or typed straight in the list.
+- **Dates** show as dd/mm/yyyy in the list, details, dashboard and PDF.
+- Email drafts can go to the UniKL email, personal email or both.
+- `build.bat` builds into `dist_new_<number>` if the old `dist` folder is locked.
+
+See `CONTEXT.md` for a full description of the project.

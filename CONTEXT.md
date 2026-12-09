@@ -3,7 +3,7 @@
 A complete, plain-language reference for the person who maintains this app. It explains what the app is, how it is built, where everything lives, how the data works, what every screen does, and the decisions and loose ends to keep in mind.
 
 **Last updated:** 6 December 2026
-**Code version label:** 3.0 (the files say 3.0, but the code already contains the "3.1" new-column features — see *Known issues* and *Version history*).
+**Code version label:** 3.1 (`build.bat` `APPVER=3.1`).
 
 ---
 
@@ -138,7 +138,7 @@ Each student has these details (field names in brackets are what appears in the 
 - **"Finished" = Study Completed or Quitted.** Finished students stay in the lists, filters and PDF, but are **left out of all reminders**: no emails due, no missing-documents chasing, no visa/passport warnings. In the list they show **green** (like "sent") with **no ▲**, and they are skipped by the "Next renewal" action.
 
 ### Renewal status (5 steps, in order)
-`Not yet` → `Waiting for documents` → `Collected` → `Submitted to EMGS` → `Done`.
+`Not yet` → `Waiting for documents` → `Collected` → `Submitted to EMGS` → `EMGS request passport` → `EMGS issue` → `Done` (plus `Complete` and `Online payment` columns).
 - "Not yet" students are **not** counted as missing documents.
 
 ### Row colours and the ▲ mark
@@ -282,7 +282,7 @@ These live under `settings` in the JSON and are set automatically as you use the
 
 ## 16. Known issues and to-do
 
-- **Version label is stale.** The code is labelled **3.0** (`Main.java` comment and `build.bat` `APPVER`) but already contains the "3.1" new-column layout and later fixes. Decide whether to bump the label to 3.1 in `Main.java` and `build.bat`, and consider a new folder "Student Renewal Reminders 3.1".
+- **Version label:** `build.bat` `APPVER` is `3.1` (matching the 3.1 new-column layout, 7 application statuses, and `Complete` / `Online payment` columns).
 - **`java/build.bat` in the Claude Project was out of date** (old version, no `dist_new_...` fallback). It is being brought in line with the real one on your D: drive and GitHub. The real/GitHub `build.bat` is the correct one.
 - **Not verified on Windows by Claude:** the daily notification toast and the 9:00 scheduled task, and the `Setup.exe` (WiX) build. These are built and compiled, but Claude cannot run Windows to confirm them end to end.
 - **GitHub release/tag:** tags can't be pushed by the tooling (403), so cut releases from the GitHub website (push a `v3.x` tag or run the Actions workflow by hand).
@@ -293,7 +293,7 @@ These live under `settings` in the JSON and are set automatically as you use the
 
 ## 17. Version history (changelog)
 
-**"3.1" new column layout (Dec 2026, still labelled 3.0 in code)**
+**3.1 (Dec 2026)**
 - New import layout with a title line + blank line above the headers (found automatically).
 - New fields: gender, intake semester, intake admission, programme, mode, address parts (Address 1/2, City, State, Postcode) shown as one Home address, UniKL email + personal email.
 - Visa/passport expiry accept any text; real dates still drive reminders.

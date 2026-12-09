@@ -39,6 +39,12 @@ NOTES
     Click More info, then Run anyway.
   - Daily notifications: click "Enable daily notifications" in the app (09:00 every day).
 
+WHAT'S NEW IN 3.1
+  - New column layout (UniKL email + Personal email, Gender, Intake semester/admission, Programme, Mode, split address fields).
+  - 7 study statuses (In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed, Quitted).
+  - 7 application statuses (added EMGS request passport and EMGS issue), plus Complete and Online payment columns.
+  - Draft email lets you choose UniKL email, Personal email, or Both.
+
 WHAT'S NEW IN 3.0
   - Students are no longer archived automatically when a renewal is Done; archive them by hand if you want.
   - Next renewal button: when a student gets a new visa, tick them and click Next renewal, type the new visa expiry, and tracking starts again (archived students are restored, undo is available).

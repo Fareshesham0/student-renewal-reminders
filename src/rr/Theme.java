@@ -1,7 +1,6 @@
 package rr;
 
 import javax.swing.*;
-import javax.swing.plaf.ColorUIResource;
 import java.awt.*;
 import java.util.*;
 
@@ -20,7 +19,8 @@ public final class Theme {
             "#e3ebf0", "#36424c", "#e1e9ee", "#2d373f", "#dce5ea", "#2d373f", "#d3dfe6", "#445360", "#9db3c0", "#5a6b78", "#fff1b8", "#4a4020",
             "#f8d7da", "#4a2a2f", "#d8f0dc", "#24402d", "#5c171d", "#f2c4c8", "#174d25", "#bfe5c9", "#594500", "#f0dfa0", "#eef4f6", "#323d46",
             "#edf1f4", "#2a343c", "#e8eef1", "#8fa0ac", "#e7eef2", "#323d46", "#e6edf1", "#3a4650", "#d8e4ea", "#3d4954", "#d3dee5", "#3a4650",
-            "#cfe2e8", "#355a68", "#9aa8b3", "#6f7f8b", "#8b3a00", "#f0a35e", "#7c2525", "#ff9a9a", "#7a5700", "#f0c36a"};
+            "#cfe2e8", "#355a68", "#9aa8b3", "#6f7f8b", "#8b3a00", "#f0a35e", "#7c2525", "#ff9a9a", "#7a5700", "#f0c36a",
+            "#7f98a8", "#6f8494", "#9cc3d0", "#6ea3b5"};
         for (int i = 0; i < pairs.length; i += 2) DARK_MAP.put(pairs[i], pairs[i + 1]);
         apply(false);
     }

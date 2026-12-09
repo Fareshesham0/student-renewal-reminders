@@ -78,7 +78,7 @@ public final class Util {
         for (String f : DATE_FORMATS) {
             try {
                 DateTimeFormatter df = new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(f).toFormatter(EN).withResolverStyle(ResolverStyle.STRICT);
-                return LocalDate.parse(s.replace("Sept", "Sep"), df).toString();
+                return LocalDate.parse(s.replaceAll("(?i)\\bSept\\b", "Sep"), df).toString();
             } catch (DateTimeException ignored) { }
         }
         return s;

@@ -112,16 +112,19 @@ public final class Store {
         return Json.stringify(root);
     }
 
-    /** Writes the data file safely (temporary file first, then rename). */
-    public synchronized void save() {
+    /** Writes the data file safely (temporary file first, then rename). Returns true on success. */
+    public synchronized boolean save() {
         try {
             Files.createDirectories(dir);
             Path tmp = dir.resolve("renewal_data.json.tmp");
             Files.writeString(tmp, toJson(), StandardCharsets.UTF_8);
             try { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
             catch (AtomicMoveNotSupportedException e) { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING); }
+            lastSaveError = "";
+            return true;
         } catch (IOException e) {
-            lastSaveError = e.getMessage();
+            lastSaveError = e.getMessage() == null ? e.toString() : e.getMessage();
+            return false;
         }
     }
 

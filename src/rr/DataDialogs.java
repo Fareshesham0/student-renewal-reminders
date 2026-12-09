@@ -37,8 +37,14 @@ public class DataDialogs {
         return fc.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION ? fc.getSelectedFile().toPath() : null;
     }
 
-    static void openInBrowser(Path p) {
-        try { Desktop.getDesktop().browse(p.toUri()); } catch (Exception ignored) { }
+    static void openInBrowser(Component parent, Path p) {
+        try {
+            if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
+                throw new IOException("Opening a web browser automatically isn't supported on this system.");
+            Desktop.getDesktop().browse(p.toUri());
+        } catch (Exception e) {
+            Ui.error(parent, "Couldn't open browser", "The printable report was saved, but couldn't be opened automatically.\n\nOpen this file in your browser:\n" + p + "\n\n(" + e.getMessage() + ")");
+        }
     }
 
     // ------------------------------------------------------------ help
@@ -252,7 +258,7 @@ public class DataDialogs {
         try {
             Path p = Paths.get(System.getProperty("java.io.tmpdir"), String.format("renewal_report_%d-%02d.html", year, month));
             Files.writeString(p, sb.toString(), StandardCharsets.UTF_8);
-            openInBrowser(p);
+            openInBrowser(app.frame, p);
         } catch (IOException ex) { Ui.error(app.frame, "Couldn't open the report", ex.getMessage()); }
     }
 
@@ -329,8 +335,7 @@ public class DataDialogs {
             st.set("auto_backup_dir", folder.getText().trim());
             st.set("auto_backup_dir2", folder2.getText().trim());
             st.set("auto_backup_keep", keep.getValue());
-            st.save();
-            return true;
+            return app.saveStore();
         };
         Ui.dialogBody(d, c, Ui.button("Back up now", () -> {
             save.get();
@@ -409,7 +414,7 @@ public class DataDialogs {
                 kind = "CSV";
             } else {
                 if (!lower.endsWith(".xlsx")) p = p.resolveSibling(p.getFileName() + ".xlsx");
-                Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", EXPORT_HEADERS, rows, Set.of(6, 7, 10, 17, 27))));
+                Xlsx.writeWorkbook(p, List.of(new Xlsx.Sheet("Students", EXPORT_HEADERS, rows, Set.of(6, 7, 10, 26))));
                 kind = "Excel workbook";
             }
             Ui.info(app.frame, "Export complete", "Your student list was saved as a " + kind + ":\n" + p);
@@ -465,15 +470,22 @@ public class DataDialogs {
         JDialog d = Ui.dialog(app.frame, "Choose columns", 340, 560);
         List<String> current = app.visibleColumns();
         Map<String, JCheckBox> boxes = new LinkedHashMap<>();
-        JPanel c = Ui.vbox();
-        Ui.addAll(c, Ui.title("Choose columns to show", 17f), Ui.muted("Student and Visa expiry are always shown."), Ui.gap(8));
+        JPanel list = Ui.vbox();
         for (int i = 1; i < App.KEYS.length; i++) {
             String key = App.KEYS[i];
             JCheckBox cb = Ui.check(App.LABELS[i], current.contains(key));
             if (key.equals("name") || key.equals("visa")) { cb.setSelected(true); cb.setEnabled(false); }
             boxes.put(key, cb);
-            Ui.addAll(c, cb);
+            Ui.addAll(list, cb);
         }
+        JPanel c = new JPanel(new BorderLayout(0, 8));
+        c.setOpaque(false);
+        JPanel head = Ui.vbox();
+        Ui.addAll(head, Ui.title("Choose columns to show", 17f), Ui.muted("Student and Visa expiry are always shown."));
+        c.add(head, BorderLayout.NORTH);
+        JScrollPane sp = Ui.scroll(list);
+        sp.getViewport().setBackground(BG);
+        c.add(sp, BorderLayout.CENTER);
         Ui.dialogBody(d, c, Ui.button("Cancel", d::dispose), Ui.button("Show all", () -> boxes.values().forEach(b -> b.setSelected(true))),
             Ui.button("Apply", Ui.Kind.PRIMARY, () -> {
                 List<String> order = new ArrayList<>();
@@ -586,7 +598,8 @@ public class DataDialogs {
             if (!undo.isEmpty()) app.setUndo(undo);
             d.dispose();
             app.refresh();
-            if (!undo.isEmpty()) app.showSaved("Import complete · undo is available");
+            if (!app.store.lastSaveError.isEmpty()) app.showSaveError();
+            else if (!undo.isEmpty()) app.showSaved("Import complete · undo is available");
             String msg = "Added " + res.added() + " new student record(s)." + (res.updated() > 0 ? "\nUpdated " + res.updated() + " existing student(s)." : "") + (res.renewalsStarted() > 0 ? "\nStarted the next renewal for " + res.renewalsStarted() + " student(s) with a new visa date." : "") + "\nSkipped " + (dup + res.skipped()) + " unchanged or duplicate row(s).";
             Ui.info(app.frame, "Import complete", msg);
         };

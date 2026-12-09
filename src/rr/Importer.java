@@ -49,7 +49,7 @@ public final class Importer {
         h("home_address", "homeaddress address residentialaddress studentaddress permanentaddress");
         h("country", "country nationality homecountry countryoforigin citizenship citizenshipsts nation countryname origin countrynationality nationalitycountry");
         h("passport_expiry", "passportexpiry passportexpirydate passportexpirydat passportexpiration passportexpirationdate passportvalidity passportvaliduntil passportvalidto");
-        h("renewal_status", "renewalstatus renewalprogress progress");
+        h("renewal_status", "renewalstatus renewalprogress progress applicationstatus");
         h("email_sent", "emailstatus emailsent emailsentstatus");
         h("email_sent_date", "emailsentdate");
         h("documents_received", "documentsreceived");
@@ -246,7 +246,12 @@ public final class Importer {
         }
         if (mapped.isEmpty()) throw new IllegalArgumentException("No student rows found. Include a Name or Student column and a Visa Expiry column.");
         Set<String> known = new HashSet<>();
-        for (Student r : records) known.add(identity(r.name, r.visaExpiry, r.passportNumber));
+        Set<String> knownStudentIds = new HashSet<>();
+        for (Student r : records) {
+            known.add(identity(r.name, r.visaExpiry, r.passportNumber));
+            String sid = Util.norm(r.studentId);
+            if (!sid.isEmpty()) knownStudentIds.add(sid);
+        }
         List<Item> out = new ArrayList<>();
         for (Student st : mapped) {
             Item it = new Item();
@@ -265,8 +270,12 @@ public final class Importer {
                 it.status = "Duplicate";
             } else {
                 String id = identity(st.name, st.visaExpiry, st.passportNumber);
-                boolean dup = known.contains(id);
-                if (!dup) known.add(id);
+                String sid = Util.norm(st.studentId);
+                boolean dup = known.contains(id) || (!sid.isEmpty() && knownStudentIds.contains(sid));
+                if (!dup) {
+                    known.add(id);
+                    if (!sid.isEmpty()) knownStudentIds.add(sid);
+                }
                 it.status = dup ? "Duplicate" : (!it.missing.isEmpty() ? "Incomplete" : "New");
             }
             out.add(it);
@@ -279,18 +288,24 @@ public final class Importer {
     /** Saves the chosen rows. The undo list is filled so the whole import can be undone. */
     public static Result apply(Store store, List<Item> preview, boolean includeIncomplete, List<Store.UndoItem> undo) {
         Set<String> known = new HashSet<>();
-        for (Student r : store.all()) known.add(identity(r.name, r.visaExpiry, r.passportNumber));
+        Set<String> knownStudentIds = new HashSet<>();
+        for (Student r : store.all()) {
+            known.add(identity(r.name, r.visaExpiry, r.passportNumber));
+            String sid = Util.norm(r.studentId);
+            if (!sid.isEmpty()) knownStudentIds.add(sid);
+        }
         int added = 0, skipped = 0, updated = 0, renewed = 0;
         for (Item it : preview) {
             boolean take = it.status.equals("New") || (includeIncomplete && it.status.equals("Incomplete") && !it.student.name.isEmpty());
             if (!take) continue;
             String id = identity(it.student.name, it.student.visaExpiry, it.student.passportNumber);
-            if (known.contains(id)) { skipped++; continue; }
+            String sid = Util.norm(it.student.studentId);
+            if (known.contains(id) || (!sid.isEmpty() && knownStudentIds.contains(sid))) { skipped++; continue; }
             Student s = store.add(it.student);
-            if (s.studyStatus.isEmpty()) s.studyStatus = "";
             store.record(s, "Record imported", "", "Imported from file");
             undo.add(new Store.UndoItem(s.id, null));
             known.add(id);
+            if (!sid.isEmpty()) knownStudentIds.add(sid);
             added++;
         }
         for (Item it : preview) {

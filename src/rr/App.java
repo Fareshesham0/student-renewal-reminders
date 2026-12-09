@@ -720,6 +720,17 @@ public final class App {
     }
 
     // ------------------------------------------------------------ saving helpers
+    public boolean saveStore() {
+        if (store.save()) return true;
+        showSaveError();
+        return false;
+    }
+
+    public void showSaveError() {
+        if (store.lastSaveError.isEmpty()) return;
+        Ui.error(frame, "Couldn't save changes", "Your changes could not be written to:\n" + store.file + "\n\n" + store.lastSaveError);
+    }
+
     public void showSaved(String message) {
         saveNotice.setText(message);
         javax.swing.Timer t = new javax.swing.Timer(2600, e -> saveNotice.setText(" "));
@@ -739,11 +750,11 @@ public final class App {
         int n = lastUndo.size();
         if (!Ui.confirm(frame, "Undo last change?", n == 1 ? "Undo the most recent saved student change?" : "Undo the most recent action for " + n + " student records?")) return;
         for (int i = n - 1; i >= 0; i--) store.restore(lastUndo.get(i).id(), lastUndo.get(i).before());
-        store.save();
+        boolean saved = saveStore();
         lastUndo = null;
         undoBtn.setEnabled(false);
         refresh();
-        showSaved("Change undone");
+        if (saved) showSaved("Change undone");
     }
 
     /** A cell edited straight in the list (study status, passport returned, renewal progress). */
@@ -764,11 +775,11 @@ public final class App {
             default -> { label = "Renewal status"; old = before.renewalStatus; if (Arrays.asList(Util.RENEWAL_STATUSES).contains(value)) s.applyStatusFlags(value); }
         }
         store.record(s, label, old, now);
-        store.save();
+        boolean saved = saveStore();
         setUndo(before);
         SwingUtilities.invokeLater(() -> {
             refresh();
-            showSaved("Saved");
+            if (saved) showSaved("Saved");
         });
     }
 
@@ -792,9 +803,9 @@ public final class App {
         List<Store.UndoItem> undo = new ArrayList<>();
         for (Student s : list) { undo.add(new Store.UndoItem(s.id, s.copy())); store.remove(s.id); ticked.remove(s.id); }
         setUndo(undo);
-        store.save();
+        boolean saved = saveStore();
         refresh();
-        showSaved(Util.plural(list.size(), "student") + " removed \u00b7 undo is available");
+        if (saved) showSaved(Util.plural(list.size(), "student") + " removed \u00b7 undo is available");
     }
 
     private void toggleArchive() {
@@ -805,9 +816,9 @@ public final class App {
             s.archived = !was;
             store.record(s, "Archive status", was ? "Archived" : "Active", was ? "Active" : "Archived");
             setUndo(before);
-            store.save();
+            boolean saved = saveStore();
             refresh();
-            showSaved("Archive status changed · undo is available");
+            if (saved) showSaved("Archive status changed · undo is available");
         });
     }
 
@@ -819,9 +830,9 @@ public final class App {
                 store.record(s, "Email status", "Sent", "Not sent");
             } else markSent(s);
             setUndo(before);
-            store.save();
+            boolean saved = saveStore();
             refresh();
-            showSaved("Email status changed · undo is available");
+            if (saved) showSaved("Email status changed · undo is available");
         });
     }
 
@@ -953,20 +964,43 @@ public final class App {
 
     private void toggleNotifications() {
         if (!Notifier.windows()) { Ui.info(frame, "Windows only", "Daily notifications use Windows Task Scheduler, so they only work on Windows."); return; }
-        if (Notifier.enabled()) {
-            if (!Ui.confirm(frame, "Turn off daily notifications?", "Windows will stop checking for reminders while the app is closed. You can turn them back on later.")) return;
-            String err = Notifier.delete();
-            if (!err.isEmpty()) Ui.error(frame, "Couldn't turn off notifications", err);
-        } else {
-            String err = Notifier.create(store);
-            if (!err.isEmpty()) Ui.error(frame, "Couldn't enable notifications", err);
-            else {
-                store.unset("last_notification_date");
-                store.save();
-                Ui.info(frame, "Daily notifications enabled", "Windows will check for visa reminders every day at 9:00 AM while you're signed in.");
-            }
-        }
-        updateNotificationButton();
+        JButton btn = notifyBtn;
+        if (btn != null) btn.setEnabled(false);
+        new Thread(() -> {
+            boolean currentlyOn = Notifier.enabled();
+            SwingUtilities.invokeLater(() -> {
+                if (currentlyOn) {
+                    if (!Ui.confirm(frame, "Turn off daily notifications?", "Windows will stop checking for reminders while the app is closed. You can turn them back on later.")) {
+                        if (btn != null) btn.setEnabled(true);
+                        return;
+                    }
+                    new Thread(() -> {
+                        String err = Notifier.delete();
+                        SwingUtilities.invokeLater(() -> {
+                            if (!err.isEmpty()) Ui.error(frame, "Couldn't turn off notifications", err);
+                            if (btn != null) btn.setEnabled(true);
+                            updateNotificationButton();
+                        });
+                    }, "toggle-notify-off").start();
+                } else {
+                    new Thread(() -> {
+                        String cmd = Notifier.taskCommand();
+                        String err = Notifier.createTask();
+                        SwingUtilities.invokeLater(() -> {
+                            if (!err.isEmpty()) Ui.error(frame, "Couldn't enable notifications", err);
+                            else {
+                                store.set("notification_task_command", cmd);
+                                store.unset("last_notification_date");
+                                saveStore();
+                                Ui.info(frame, "Daily notifications enabled", "Windows will check for visa reminders every day at 9:00 AM while you're signed in.");
+                            }
+                            if (btn != null) btn.setEnabled(true);
+                            updateNotificationButton();
+                        });
+                    }, "toggle-notify-on").start();
+                }
+            });
+        }, "toggle-notify").start();
     }
 
     /** Saves the dashboard as a PDF for presenting, then opens it. */
@@ -1006,8 +1040,8 @@ public final class App {
             s.applyStatusFlags("Waiting for documents");
             store.record(s, "Renewal status", old, "Waiting for documents");
         }
-        setUndo(undo); store.save(); refresh();
-        showSaved(Util.plural(undo.size(), "student") + " moved to Waiting for documents \u00b7 undo is available");
+        setUndo(undo); boolean saved = saveStore(); refresh();
+        if (saved) showSaved(Util.plural(undo.size(), "student") + " moved to Waiting for documents \u00b7 undo is available");
     }
 
     private void checkNotificationsOnOpen() {

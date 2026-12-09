@@ -1,6 +1,7 @@
 package rr;
 
 import javax.swing.*;
+import javax.swing.event.*;
 import javax.swing.table.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -23,6 +24,7 @@ public final class App {
     private final Map<String, JButton> quickButtons = new LinkedHashMap<>();
     private final Map<String, JLabel> glance = new LinkedHashMap<>();
     private JLabel status, saveNotice, backupNotice;
+    private javax.swing.Timer saveNoticeTimer;
     private JButton editBtn, removeBtn, bulkBtn, nextBtn, draftBtn, sentBtn, archiveBtn, historyBtn, detailsBtn, notesBtn, undoBtn, notifyBtn;
     private JScrollPane tableScroll;
     private Collapser topPort;
@@ -172,7 +174,11 @@ public final class App {
         backupNotice = Ui.label(" ", Font.PLAIN, 11f, MUTED);
         row2.add(Ui.group("Data", Ui.button("Reports", () -> Dialogs.reports(this)), Ui.button("Back up", () -> Dialogs.backupNow(this)), Ui.button("Auto backup", () -> Dialogs.backupSettings(this)), Ui.button("Restore", () -> Dialogs.restoreList(this)), backupNotice));
         searchField = Ui.field("", 18);
-        searchField.addKeyListener(new KeyAdapter() { public void keyReleased(KeyEvent e) { refresh(); } });
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { if (!loading) refresh(); }
+            public void removeUpdate(DocumentEvent e) { if (!loading) refresh(); }
+            public void changedUpdate(DocumentEvent e) { if (!loading) refresh(); }
+        });
         searchField.setToolTipText("Searches names, IDs, emails, countries, notes and history");
         row2.add(Ui.group("Find (names, notes, history)", searchField));
         top.add(Ui.gap(6));
@@ -394,8 +400,7 @@ public final class App {
         if (countryFilter.equals("Not set")) { if (!Util.cleanCountry(s.country).isEmpty()) return false; }
         else if (!countryFilter.equals("All countries") && !Util.cleanCountry(s.country).equalsIgnoreCase(Util.cleanCountry(countryFilter))) return false;
         if (mode.equals("Archived students") && !archived) return false;
-        if (mode.equals("Done (archived)") && !(archived && s.renewalStatus.equals("Done"))) return false;
-        if (!mode.equals("Archived students") && !mode.equals("Done (archived)") && !mode.equals("Study Completed") && !mode.equals("Quitted") && !mode.equals("All students") && archived) return false;
+        if (!mode.equals("Archived students") && !mode.equals("Study Completed") && !mode.equals("Quitted") && !mode.equals("All students") && archived) return false;
         if (!query.isEmpty()) return true;
         boolean returnedWait = (Util.isSubmitted(s.renewalStatus) || "Done".equals(s.renewalStatus)) && !s.passportReturned;
         return switch (mode) {
@@ -733,9 +738,11 @@ public final class App {
 
     public void showSaved(String message) {
         saveNotice.setText(message);
-        javax.swing.Timer t = new javax.swing.Timer(2600, e -> saveNotice.setText(" "));
-        t.setRepeats(false);
-        t.start();
+        if (saveNoticeTimer == null) {
+            saveNoticeTimer = new javax.swing.Timer(2600, e -> saveNotice.setText(" "));
+            saveNoticeTimer.setRepeats(false);
+        }
+        saveNoticeTimer.restart();
     }
 
     public void setUndo(List<Store.UndoItem> items) {
@@ -1063,8 +1070,7 @@ public final class App {
             boolean synced = Notifier.windows() && !savedTaskCmd.equals(expectedCmd) && Notifier.createTask().isEmpty();
             boolean markNotified = false;
             if (!alreadyNotifiedToday) {
-                if (!toastMsg.isEmpty()) Notifier.toast("Student renewal reminders", toastMsg);
-                markNotified = true;
+                markNotified = toastMsg.isEmpty() || Notifier.toast("Student renewal reminders", toastMsg);
             }
             boolean finalMark = markNotified;
             if (synced || finalMark) {

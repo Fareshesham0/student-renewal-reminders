@@ -1,4 +1,4 @@
-# Student Renewal Reminders - project notes (current: version 3.0, Java)
+# Student Renewal Reminders - project notes (current: version 3.1, Java)
 
 Replaces the old Python app (RenewalReminder v2.6/v2.7 .py). Same look and features, rewritten in Java (Swing) with no outside libraries.
 
@@ -17,9 +17,9 @@ Replaces the old Python app (RenewalReminder v2.6/v2.7 .py). Same look and featu
 - No auto-archive: a student whose renewal is Done stays in the list so "Next renewal" can start the next cycle. Archiving is manual only. Only passport expiry is tracked (no insurance / programme end date).
 - Version number never shown in the app UI (only in file names and a first-line comment). Each version gets its own folder: Student Renewal Reminders 3.0, 3.1, .
 - Dates and the 12-month chart follow each computer's clock; the app refreshes when the day changes.
-- Renewal status order: Not yet, Waiting for documents, Collected, Submitted to EMGS, Done. "Not yet" students are not counted as missing documents.
+- Renewal status order: Not yet, Waiting for documents, Collected, Submitted to EMGS, EMGS request passport, EMGS issue, Done (plus Complete and Online payment columns). "Not yet", post-submission EMGS statuses, and "Done" students are not counted as missing documents.
 - Follow-ups were removed completely (the office does not do them): no card, filter, column, form field, email template or stored date. Old follow-up data is dropped the next time the file is saved. A saved "Follow-up" email template from the old built-in set is hidden automatically.
-- Study status: Studying, Defer, Completed, Quitted. Completed and Quitted ("finished") students stay in lists, filters and the PDF (even if archived) but never count as emails due, missing documents, passports expiring or ready to start.
+- Study status: In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed, Quitted. Study Completed and Quitted ("finished") students stay in lists, filters and the PDF (even if archived) but never count as emails due, missing documents, passports expiring or ready to start.
 - Filters "All students", "Completed", "Quitted" include archived students; other views hide archived; "Archived students" shows only archived. There is no "Done (archived)" filter.
 - "Next renewal" button (Students group): for ticked or selected students (archived ones too) it asks for the new visa expiry (must be later than the current one), then resets progress to "Not yet", documents, passport returned and email sent, restores archived students, writes history lines and offers one Undo. Completed/Quitted students are skipped.
 - Remove and Bulk actions work on all ticked rows (one confirm, one Undo).

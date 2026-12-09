@@ -86,6 +86,7 @@ echo.
 echo Setup.exe was NOT made because the WiX Toolset is missing.
 echo Install "WiX Toolset 3.14" from https://github.com/wixtoolset/wix3/releases
 echo then run build.bat again. Meanwhile you can run the app from the dist folder.
+if defined GITHUB_ACTIONS goto :fail
 goto :done
 
 :makesetup

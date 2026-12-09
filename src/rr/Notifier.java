@@ -58,21 +58,28 @@ public final class Notifier {
         return windows() && run(10, "schtasks.exe", "/Query", "/TN", TASK_NAME).code() == 0;
     }
 
-    /** Returns an error message, or "" when the task was created. */
-    public static String create(Store store) {
+    /** Creates or updates the Windows scheduled task without touching Store. Returns "" on success or an error message. */
+    static String createTask() {
         String[] parts = taskParts();
-        String command = taskCommand();
         Path xml = null;
         try {
             xml = Files.createTempFile("renewal_task", ".xml");
             Files.write(xml, ("\uFEFF" + taskXml(parts[0], parts[1])).getBytes(java.nio.charset.StandardCharsets.UTF_16LE));
             Result r = run(20, "schtasks.exe", "/Create", "/TN", TASK_NAME, "/XML", xml.toString(), "/F");
             if (r.code() != 0) return r.output().isBlank() ? "Windows couldn't schedule the daily reminder." : r.output();
+            return "";
         } catch (IOException e) {
             return "Windows couldn't schedule the daily reminder: " + e.getMessage();
         } finally {
             if (xml != null) { try { Files.deleteIfExists(xml); } catch (IOException ignored) { } }
         }
+    }
+
+    /** Returns an error message, or "" when the task was created. */
+    public static String create(Store store) {
+        String command = taskCommand();
+        String err = createTask();
+        if (!err.isEmpty()) return err;
         store.set("notification_task_command", command);
         store.save();
         return "";
@@ -102,6 +109,15 @@ public final class Notifier {
 
     private static String xmlEsc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
 
+    static String dueSummary(int visaDue, int soon, int ready) {
+        if (visaDue + soon + ready <= 0) return "";
+        List<String> parts = new ArrayList<>();
+        if (visaDue > 0) parts.add(visaDue + " visa email reminder(s)");
+        if (soon > 0) parts.add(soon + " visa(s) expired or expiring within 30 days");
+        if (ready > 0) parts.add(ready + " renewal(s) ready to start");
+        return "Due today: " + String.join(", ", parts);
+    }
+
     /** Daily check: notify once per day when visa emails are due, visas are close, or renewals are ready to start. Returns the message shown (or "" if none). */
     public static String runCheck(Store store) {
         String today = LocalDate.now().toString();
@@ -113,15 +129,8 @@ public final class Notifier {
             if (Util.visaSoon(s, now)) soon++;
             if (Util.readyToStart(s, months, now)) ready++;
         }
-        String message = "";
-        if (visaDue + soon + ready > 0) {
-            List<String> parts = new ArrayList<>();
-            if (visaDue > 0) parts.add(visaDue + " visa email reminder(s)");
-            if (soon > 0) parts.add(soon + " visa(s) expired or expiring within 30 days");
-            if (ready > 0) parts.add(ready + " renewal(s) ready to start");
-            message = "Due today: " + String.join(", ", parts);
-            toast("Student renewal reminders", message);
-        }
+        String message = dueSummary(visaDue, soon, ready);
+        if (!message.isEmpty()) toast("Student renewal reminders", message);
         store.set("last_notification_date", today);
         store.save();
         return message;

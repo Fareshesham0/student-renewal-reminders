@@ -469,7 +469,7 @@ public final class Dialogs extends DataDialogs {
             int marked = 0;
             if (mark.isSelected()) {
                 List<Store.UndoItem> undo = new ArrayList<>();
-                for (Student r : with) { Student s = st.find(r.id); if (s != null && !s.emailSent) { undo.add(new Store.UndoItem(s.id, s.copy())); app.markSent(s); marked++; } }
+                for (Student r : targets) { Student s = st.find(r.id); if (s != null && !s.emailSent) { undo.add(new Store.UndoItem(s.id, s.copy())); app.markSent(s); marked++; } }
                 if (!undo.isEmpty()) app.setUndo(undo);
                 st.save();
             }

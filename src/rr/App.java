@@ -76,7 +76,9 @@ public final class App {
         refresh();
         new javax.swing.Timer(60_000, e -> refreshIfNewDay()).start();
         frame.addWindowListener(new WindowAdapter() { public void windowActivated(WindowEvent e) { refreshIfNewDay(); } });
-        new javax.swing.Timer(2500, e -> autoBackup()).start();
+        javax.swing.Timer backup = new javax.swing.Timer(2500, e -> autoBackup());
+        backup.setRepeats(false);
+        backup.start();
         javax.swing.Timer help = new javax.swing.Timer(900, e -> { if (helpOnStart()) Dialogs.help(this); });
         help.setRepeats(false);
         help.start();
@@ -395,7 +397,7 @@ public final class App {
         if (mode.equals("Done (archived)") && !(archived && s.renewalStatus.equals("Done"))) return false;
         if (!mode.equals("Archived students") && !mode.equals("Done (archived)") && !mode.equals("Study Completed") && !mode.equals("Quitted") && !mode.equals("All students") && archived) return false;
         if (!query.isEmpty()) return true;
-        boolean returnedWait = (s.renewalStatus.equals("Submitted to EMGS") || s.renewalStatus.equals("Done")) && !s.passportReturned;
+        boolean returnedWait = (Util.isSubmitted(s.renewalStatus) || "Done".equals(s.renewalStatus)) && !s.passportReturned;
         return switch (mode) {
             case "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted" -> s.studyStatus.equals(mode);
             case "Today" -> emailDue;
@@ -403,7 +405,7 @@ public final class App {
             case "Upcoming reminders" -> !s.emailSent && !Util.finished(s) && !Util.complete(s) && due != null && due.isAfter(today);
             case "Not yet" -> s.renewalStatus.equals("Not yet");
             case "Waiting for documents" -> s.renewalStatus.equals("Waiting for documents");
-            case "Submitted to EMGS" -> s.renewalStatus.equals("Submitted to EMGS");
+            case "Submitted to EMGS" -> Util.isSubmitted(s.renewalStatus);
             case "Passport expiring (6 months)" -> Util.passportSoon(s, today);
             case "Visa expiring (30 days)" -> Util.visaSoon(s, today);
             case "Passport not returned", "Waiting for passport return" -> returnedWait;
@@ -922,7 +924,10 @@ public final class App {
 
     // ------------------------------------------------------------ backups & notifications
     private void autoBackup() {
-        try { store.runAutoBackup(false, false); } finally { updateBackupNotice(); }
+        new Thread(() -> {
+            try { store.runAutoBackup(false, false); }
+            finally { SwingUtilities.invokeLater(this::updateBackupNotice); }
+        }, "auto-backup").start();
     }
 
     public void updateBackupNotice() {
@@ -1006,14 +1011,37 @@ public final class App {
     }
 
     private void checkNotificationsOnOpen() {
-        new Thread(() -> {
-            if (Notifier.enabled()) { Notifier.sync(store); Notifier.runCheck(store); }
-        }, "notify").start();
         LocalDate today = LocalDate.now();
         int months = store.reminderMonths();
-        boolean due = false;
-        for (Student s : store.active()) if (Util.emailDue(s, months, today) || Util.visaSoon(s, today) || Util.readyToStart(s, months, today)) { due = true; break; }
-        if (due) {
+        String todayStr = today.toString();
+        String savedTaskCmd = store.get("notification_task_command", "");
+        boolean alreadyNotifiedToday = todayStr.equals(store.get("last_notification_date", ""));
+        int visaDue = 0, soon = 0, ready = 0;
+        for (Student s : store.active()) {
+            if (Util.emailDue(s, months, today)) visaDue++;
+            if (Util.visaSoon(s, today)) soon++;
+            if (Util.readyToStart(s, months, today)) ready++;
+        }
+        String toastMsg = Notifier.dueSummary(visaDue, soon, ready);
+        new Thread(() -> {
+            if (!Notifier.enabled()) return;
+            String expectedCmd = Notifier.taskCommand();
+            boolean synced = Notifier.windows() && !savedTaskCmd.equals(expectedCmd) && Notifier.createTask().isEmpty();
+            boolean markNotified = false;
+            if (!alreadyNotifiedToday) {
+                if (!toastMsg.isEmpty()) Notifier.toast("Student renewal reminders", toastMsg);
+                markNotified = true;
+            }
+            boolean finalMark = markNotified;
+            if (synced || finalMark) {
+                SwingUtilities.invokeLater(() -> {
+                    if (synced) store.set("notification_task_command", expectedCmd);
+                    if (finalMark) store.set("last_notification_date", todayStr);
+                    store.save();
+                });
+            }
+        }, "notify").start();
+        if (visaDue + soon + ready > 0) {
             Toolkit.getDefaultToolkit().beep();
             // Show the "Due today" list every time the app opens (not on top of the how-to window).
             if (!helpOnStart()) SwingUtilities.invokeLater(() -> Dialogs.dueToday(this));

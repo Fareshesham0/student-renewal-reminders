@@ -160,10 +160,20 @@ public final class Dialogs extends DataDialogs {
         StringBuilder all = new StringBuilder(r.name + "\nStudent ID: " + dash(r.studentId) + "\n");
         for (String[] v : vals) all.append(v[0]).append(": ").append(v[1]).append("\n");
         if (!r.notes.isEmpty()) all.append("Notes: ").append(r.notes).append("\n");
-        Ui.dialogBody(d, c, Ui.button("Copy all details", () -> { Ui.toClipboard(all.toString().trim()); app.showSaved("Student details copied"); }), Ui.button("Close", d::dispose), Ui.button("Add contact note", () -> {
+        Dashboard.ScrollPanel holder = new Dashboard.ScrollPanel();
+        holder.setLayout(new BorderLayout());
+        holder.setOpaque(false);
+        holder.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
+        holder.add(c, BorderLayout.NORTH);
+        JScrollPane bodyScroll = new JScrollPane(holder);
+        bodyScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        bodyScroll.setBorder(null);
+        bodyScroll.getViewport().setBackground(BG);
+        bodyScroll.getVerticalScrollBar().setUnitIncrement(16);
+        Ui.dialogBody(d, bodyScroll, Ui.button("Copy all details", () -> { Ui.toClipboard(all.toString().trim()); app.showSaved("Student details copied"); }), Ui.button("Close", d::dispose), Ui.button("Add contact note", () -> {
             String note = input.getText().trim();
             if (note.isEmpty()) return;
-            st.addNote(r.id, note); st.save(); input.setText(""); fill.run(); app.showSaved("Contact note saved");
+            st.addNote(r.id, note); boolean saved = app.saveStore(); input.setText(""); fill.run(); if (saved) app.showSaved("Contact note saved");
         }));
         d.setVisible(true);
     }
@@ -187,7 +197,7 @@ public final class Dialogs extends DataDialogs {
         Ui.dialogBody(d, c, Ui.button("Close", d::dispose), Ui.button("Add note", Ui.Kind.PRIMARY, () -> {
             String note = input.getText().trim();
             if (note.isEmpty()) return;
-            st.addNote(r.id, note); st.save(); input.setText(""); fill.run();
+            st.addNote(r.id, note); app.saveStore(); input.setText(""); fill.run();
         }));
         d.setVisible(true);
     }
@@ -271,15 +281,15 @@ public final class Dialogs extends DataDialogs {
                 s.applyStatusFlags(target);
                 st.record(s, "Renewal status", old, target);
             }
-            app.setUndo(undo); st.save(); d.dispose(); app.refresh();
-            app.showSaved("Renewal status updated · undo is available");
+            app.setUndo(undo); boolean saved = app.saveStore(); d.dispose(); app.refresh();
+            if (saved) app.showSaved("Renewal status updated · undo is available");
         });
         JButton markSent = Ui.button("Mark email sent for " + unsent.size() + " not-yet-sent student(s)", () -> {
             List<Store.UndoItem> undo = new ArrayList<>();
             for (Student s0 : unsent) { Student s = st.find(s0.id); if (s == null) continue; undo.add(new Store.UndoItem(s.id, s.copy())); app.markSent(s); }
             if (!undo.isEmpty()) app.setUndo(undo);
-            st.save(); d.dispose(); app.refresh();
-            if (!undo.isEmpty()) app.showSaved("Emails marked sent · undo is available");
+            boolean saved = app.saveStore(); d.dispose(); app.refresh();
+            if (saved && !undo.isEmpty()) app.showSaved("Emails marked sent · undo is available");
         });
         markSent.setEnabled(!unsent.isEmpty());
         List<Student> target = !active.isEmpty() ? active : archived;
@@ -295,8 +305,8 @@ public final class Dialogs extends DataDialogs {
                 s.archived = archiving;
                 st.record(s, "Archive status", archiving ? "Active" : "Archived", archiving ? "Archived" : "Active");
             }
-            app.setUndo(undo); st.save(); d.dispose(); app.refresh();
-            app.showSaved("Students archived/restored · undo is available");
+            app.setUndo(undo); boolean saved = app.saveStore(); d.dispose(); app.refresh();
+            if (saved) app.showSaved("Students archived/restored · undo is available");
         });
         archive.setEnabled(!target.isEmpty());
         JComboBox<String> country = Ui.combo(app.knownCountries().toArray(new String[0]), true);
@@ -308,7 +318,7 @@ public final class Dialogs extends DataDialogs {
             if (val.isEmpty()) return;
             List<Store.UndoItem> undo = new ArrayList<>();
             for (Student s0 : chosen) { Student s = st.find(s0.id); if (s == null) continue; undo.add(new Store.UndoItem(s.id, s.copy())); String old = s.country; s.country = val; st.record(s, "Country", old, val); }
-            app.setUndo(undo); st.save(); d.dispose(); app.refresh(); app.showSaved("Country set to " + val);
+            app.setUndo(undo); boolean saved = app.saveStore(); d.dispose(); app.refresh(); if (saved) app.showSaved("Country set to " + val);
         }));
         Ui.addAll(c, Ui.title("Bulk actions for " + n + " selected student(s)", 17f), Ui.gap(4), Ui.wrap(shown, 520, 13f, c("#52606d")), Ui.gap(12), sr, Ui.gap(6), applyStatus, Ui.gap(10), markSent, Ui.gap(8), archive,
             Ui.gap(12), Ui.label("Set country for all selected", Font.BOLD, 13f, TEXT), Ui.gap(4), cr);
@@ -458,25 +468,29 @@ public final class Dialogs extends DataDialogs {
             }
             if (targets.isEmpty()) { Ui.error(d, "Email address needed", "None of these students have a " + sendTo.getSelectedItem().toString().toLowerCase(Locale.ROOT).replace(" emails", " email address") + " yet. Pick a different option."); return; }
             if (!noAddress.isEmpty() && !Ui.confirm(d, "Some have no address", noAddress.size() + " student(s) have no " + sendTo.getSelectedItem().toString().toLowerCase(Locale.ROOT) + " and will be skipped. Continue?")) return;
+            List<String> urls;
             if (rTo.isSelected() || rBcc.isSelected()) {
-                List<String> urls = Mail.sharedDrafts(targets, rTo.isSelected() ? "to" : "bcc", ccList, t, months);
-                Mail.open(urls);
+                urls = Mail.sharedDrafts(targets, rTo.isSelected() ? "to" : "bcc", ccList, t, months);
                 if (urls.size() > 1) Ui.info(d, "Long recipient list", "The list was too long for one email, so it was split into " + urls.size() + " drafts.");
             } else {
                 if (targets.size() > 8 && !Ui.confirm(d, "Open many drafts?", "This will open " + targets.size() + " email windows. Continue?")) return;
-                Mail.open(Mail.separateDrafts(targets, ccList, t, months));
+                urls = Mail.separateDrafts(targets, ccList, t, months);
             }
             int marked = 0;
+            boolean saved = true;
             if (mark.isSelected()) {
                 List<Store.UndoItem> undo = new ArrayList<>();
                 for (Student r : targets) { Student s = st.find(r.id); if (s != null && !s.emailSent) { undo.add(new Store.UndoItem(s.id, s.copy())); app.markSent(s); marked++; } }
                 if (!undo.isEmpty()) app.setUndo(undo);
-                st.save();
+                saved = app.saveStore();
             }
+            int finalMarked = marked;
+            Mail.open(urls, err -> SwingUtilities.invokeLater(() -> Ui.error(app.frame, "Couldn't open email draft",
+                "Your email app could not be opened.\n\n" + err + (finalMarked > 0 ? "\n\nNote: " + finalMarked + " student(s) were marked as sent — click Undo if needed." : ""))));
             app.clearTicks();
             d.dispose();
             app.refresh();
-            if (marked > 0) app.showSaved(marked + " student(s) marked as sent · undo is available");
+            if (saved && marked > 0) app.showSaved(marked + " student(s) marked as sent · undo is available");
         }));
         d.setVisible(true);
     }

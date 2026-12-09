@@ -129,14 +129,27 @@ public final class Mail {
     }
 
     /** Opens the drafts in the user's email app, one after another. */
-    public static void open(List<String> urls) {
+    public static void open(List<String> urls) { open(urls, null); }
+
+    /** Opens the drafts in the user's email app, reporting the first launch error if any. */
+    public static void open(List<String> urls, java.util.function.Consumer<String> onError) {
         new Thread(() -> {
+            if (!Desktop.isDesktopSupported()) {
+                if (onError != null) onError.accept("Opening an email app automatically isn't supported on this system.");
+                return;
+            }
             for (int i = 0; i < urls.size(); i++) {
                 try {
                     if (i > 0) Thread.sleep(700);
-                    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.MAIL)) Desktop.getDesktop().mail(new URI(urls.get(i)));
-                    else if (Desktop.isDesktopSupported()) Desktop.getDesktop().browse(new URI(urls.get(i)));
-                } catch (Exception ignored) { }
+                    if (Desktop.getDesktop().isSupported(Desktop.Action.MAIL)) Desktop.getDesktop().mail(new URI(urls.get(i)));
+                    else Desktop.getDesktop().browse(new URI(urls.get(i)));
+                } catch (Exception e) {
+                    if (onError != null) {
+                        String msg = e.getMessage();
+                        onError.accept(msg == null || msg.isBlank() ? e.getClass().getSimpleName() : msg);
+                    }
+                    break;
+                }
             }
         }, "open-drafts").start();
     }

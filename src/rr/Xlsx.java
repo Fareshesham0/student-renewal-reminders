@@ -34,6 +34,12 @@ public final class Xlsx {
         try (InputStream in = z.getInputStream(e)) { return in.readAllBytes(); }
     }
 
+    private static byte[] requireEntry(ZipFile z, String name, String label) throws IOException {
+        byte[] data = entry(z, name);
+        if (data == null) throw new IOException("This file isn't a valid " + label + " (missing " + name + ").");
+        return data;
+    }
+
     private static List<Element> kids(Node parent, String local) {
         List<Element> out = new ArrayList<>();
         for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
@@ -56,8 +62,8 @@ public final class Xlsx {
 
     public static List<List<String>> readXlsx(Path path) throws Exception {
         try (ZipFile z = new ZipFile(path.toFile())) {
-            Document wb = parse(entry(z, "xl/workbook.xml"));
-            Document rels = parse(entry(z, "xl/_rels/workbook.xml.rels"));
+            Document wb = parse(requireEntry(z, "xl/workbook.xml", "Excel (.xlsx) file"));
+            Document rels = parse(requireEntry(z, "xl/_rels/workbook.xml.rels", "Excel (.xlsx) file"));
             Map<String, String> relMap = new HashMap<>();
             for (Element r : all(rels, "Relationship")) relMap.put(r.getAttribute("Id"), r.getAttribute("Target"));
             List<Element> sheets = all(wb, "sheet");
@@ -78,7 +84,7 @@ public final class Xlsx {
                 }
                 strings.add(sb.toString());
             }
-            Document sheet = parse(entry(z, target));
+            Document sheet = parse(requireEntry(z, target, "Excel (.xlsx) file"));
             List<List<String>> rows = new ArrayList<>();
             for (Element row : all(sheet, "row")) {
                 List<String> vals = new ArrayList<>();
@@ -106,7 +112,7 @@ public final class Xlsx {
 
     public static List<List<String>> readDocx(Path path) throws Exception {
         try (ZipFile z = new ZipFile(path.toFile())) {
-            Document doc = parse(entry(z, "word/document.xml"));
+            Document doc = parse(requireEntry(z, "word/document.xml", "Word (.docx) file"));
             List<Element> tables = all(doc, "tbl");
             if (!tables.isEmpty()) {
                 List<List<String>> rows = new ArrayList<>();
@@ -222,13 +228,21 @@ public final class Xlsx {
         String workbook = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"" + R_NS + "\"><sheets>" + entries + "</sheets></workbook>";
         String rootRels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>";
         String wbRels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + relsSb + "<Relationship Id=\"rId" + (sheets.size() + 1) + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>";
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(path))) {
-            put(zip, "[Content_Types].xml", contentTypes);
-            put(zip, "_rels/.rels", rootRels);
-            put(zip, "xl/workbook.xml", workbook);
-            put(zip, "xl/_rels/workbook.xml.rels", wbRels);
-            for (int i = 0; i < sheets.size(); i++) put(zip, "xl/worksheets/sheet" + (i + 1) + ".xml", sheetXml(sheets.get(i)));
-            put(zip, "xl/styles.xml", styles);
+        Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
+        try {
+            try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(tmp))) {
+                put(zip, "[Content_Types].xml", contentTypes);
+                put(zip, "_rels/.rels", rootRels);
+                put(zip, "xl/workbook.xml", workbook);
+                put(zip, "xl/_rels/workbook.xml.rels", wbRels);
+                for (int i = 0; i < sheets.size(); i++) put(zip, "xl/worksheets/sheet" + (i + 1) + ".xml", sheetXml(sheets.get(i)));
+                put(zip, "xl/styles.xml", styles);
+            }
+            try { Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+            catch (AtomicMoveNotSupportedException e) { Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING); }
+        } catch (IOException | RuntimeException e) {
+            try { Files.deleteIfExists(tmp); } catch (IOException ignored) { }
+            throw e;
         }
     }
 

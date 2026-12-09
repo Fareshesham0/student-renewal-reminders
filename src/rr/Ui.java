@@ -46,6 +46,11 @@ public final class Ui {
             }
             g.setColor(bg);
             g.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+            if (isFocusOwner() && on) {
+                g.setColor(kind == Kind.PRIMARY || kind == Kind.QUICK_ACTIVE ? Color.WHITE : Theme.PRIMARY);
+                g.setStroke(new BasicStroke(1.5f));
+                g.drawRoundRect(2, 2, getWidth() - 5, getHeight() - 5, 6, 6);
+            }
             g.setFont(getFont());
             g.setColor(fg);
             FontMetrics fm = g.getFontMetrics();
@@ -310,6 +315,10 @@ public final class Ui {
         int x = Math.max(minX, Math.min(d.getX(), Math.max(minX, maxX)));
         int y = Math.max(minY, Math.min(d.getY(), Math.max(minY, maxY)));
         d.setLocation(x, y);
+        d.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "rr.closeDialog");
+        d.getRootPane().getActionMap().put("rr.closeDialog", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) { d.dispatchEvent(new WindowEvent(d, WindowEvent.WINDOW_CLOSING)); }
+        });
         Images.apply(d);
         return d;
     }

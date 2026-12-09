@@ -115,8 +115,13 @@ public final class Util {
      *  The Application status (even "Done") is only a label and never does this. */
     public static boolean complete(Student s) { return missingDocuments(s).isEmpty(); }
 
+    /** True for any post-submission EMGS stage. */
+    public static boolean isSubmitted(String status) {
+        return "Submitted to EMGS".equals(status) || "EMGS request passport".equals(status) || "EMGS issue".equals(status);
+    }
+
     public static boolean hasMissingDocuments(Student s) {
-        return !finished(s) && !"Not yet".equals(s.renewalStatus) && !"Submitted to EMGS".equals(s.renewalStatus) && !missingDocuments(s).isEmpty();
+        return !finished(s) && !"Not yet".equals(s.renewalStatus) && !isSubmitted(s.renewalStatus) && !"Done".equals(s.renewalStatus) && !missingDocuments(s).isEmpty();
     }
 
     public static boolean emailDue(Student s, int months, LocalDate today) {

@@ -19,6 +19,7 @@ public final class Store {
     private final List<History> history = new ArrayList<>();
     private final List<Note> notes = new ArrayList<>();
     private final Map<String, String> settings = new LinkedHashMap<>();
+    private final Object backupLock = new Object();
     private int nextId = 1;
     public String loadWarning = "";
 
@@ -48,25 +49,43 @@ public final class Store {
         }
     }
 
-    private void readFrom(String text) {
+    private record ParsedData(List<Student> students, List<History> history, List<Note> notes, Map<String, String> settings, int nextId) {}
+
+    private static ParsedData parseData(String text) {
         Map<String, Object> root = Json.asMap(Json.parse(text));
-        students.clear(); history.clear(); notes.clear(); settings.clear();
-        for (Object o : Json.asList(root.get("students"))) students.add(Student.fromMap(Json.asMap(o)));
+        List<Student> newStudents = new ArrayList<>();
+        List<History> newHistory = new ArrayList<>();
+        List<Note> newNotes = new ArrayList<>();
+        Map<String, String> newSettings = new LinkedHashMap<>();
+        for (Object o : Json.asList(root.get("students"))) newStudents.add(Student.fromMap(Json.asMap(o)));
         for (Object o : Json.asList(root.get("history"))) {
             Map<String, Object> m = Json.asMap(o);
-            history.add(new History((int) Long.parseLong(Json.str(m.getOrDefault("student", "0"))), Json.str(m.get("name")), Json.str(m.get("number")), Json.str(m.get("at")), Json.str(m.get("field")), Json.str(m.get("old")), Json.str(m.get("new"))));
+            newHistory.add(new History((int) Long.parseLong(Json.str(m.getOrDefault("student", "0"))), Json.str(m.get("name")), Json.str(m.get("number")), Json.str(m.get("at")), Json.str(m.get("field")), Json.str(m.get("old")), Json.str(m.get("new"))));
         }
         for (Object o : Json.asList(root.get("notes"))) {
             Map<String, Object> m = Json.asMap(o);
-            notes.add(new Note((int) Long.parseLong(Json.str(m.getOrDefault("student", "0"))), Json.str(m.get("at")), Json.str(m.get("note"))));
+            newNotes.add(new Note((int) Long.parseLong(Json.str(m.getOrDefault("student", "0"))), Json.str(m.get("at")), Json.str(m.get("note"))));
         }
-        for (Map.Entry<String, Object> e : Json.asMap(root.get("settings")).entrySet()) settings.put(e.getKey(), Json.str(e.getValue()));
+        for (Map.Entry<String, Object> e : Json.asMap(root.get("settings")).entrySet()) newSettings.put(e.getKey(), Json.str(e.getValue()));
         int max = 0;
-        for (Student s : students) max = Math.max(max, s.id);
-        nextId = Math.max(max + 1, (int) Long.parseLong(Json.str(root.getOrDefault("next_id", "1"))));
+        for (Student s : newStudents) max = Math.max(max, s.id);
+        int newNextId = Math.max(max + 1, (int) Long.parseLong(Json.str(root.getOrDefault("next_id", "1"))));
+        return new ParsedData(newStudents, newHistory, newNotes, newSettings, newNextId);
     }
 
-    private String toJson() {
+    private synchronized void applyData(ParsedData data) {
+        students.clear(); students.addAll(data.students());
+        history.clear(); history.addAll(data.history());
+        notes.clear(); notes.addAll(data.notes());
+        settings.clear(); settings.putAll(data.settings());
+        nextId = data.nextId();
+    }
+
+    private void readFrom(String text) {
+        applyData(parseData(text));
+    }
+
+    private synchronized String toJson() {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("format", "student-renewal-reminders");
         root.put("version", 1);
@@ -112,27 +131,27 @@ public final class Store {
     public static String now() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")); }
 
     // ---------- students ----------
-    public List<Student> all() { return new ArrayList<>(students); }
+    public synchronized List<Student> all() { return new ArrayList<>(students); }
 
-    public List<Student> active() {
+    public synchronized List<Student> active() {
         List<Student> out = new ArrayList<>();
         for (Student s : students) if (!s.archived) out.add(s);
         return out;
     }
 
-    public Student find(int id) {
+    public synchronized Student find(int id) {
         for (Student s : students) if (s.id == id) return s;
         return null;
     }
 
-    public Student add(Student s) {
+    public synchronized Student add(Student s) {
         s.id = nextId++;
         students.add(s);
         return s;
     }
 
     /** Puts a saved copy back (used by Undo). A null snapshot means the student did not exist before. */
-    public void restore(int id, Student snapshot) {
+    public synchronized void restore(int id, Student snapshot) {
         if (snapshot == null) {
             students.removeIf(s -> s.id == id);
             notes.removeIf(n -> n.studentId() == id);
@@ -143,31 +162,31 @@ public final class Store {
         students.add(snapshot.copy());
     }
 
-    public void remove(int id) { students.removeIf(s -> s.id == id); }
+    public synchronized void remove(int id) { students.removeIf(s -> s.id == id); }
 
     // ---------- history and notes ----------
-    public void record(Student s, String field, String oldValue, String newValue) {
+    public synchronized void record(Student s, String field, String oldValue, String newValue) {
         record(s.id, s.name, s.studentId, field, oldValue, newValue);
     }
 
-    public void record(int id, String name, String number, String field, String oldValue, String newValue) {
+    public synchronized void record(int id, String name, String number, String field, String oldValue, String newValue) {
         String o = oldValue == null ? "" : oldValue, n = newValue == null ? "" : newValue;
         if (o.equals(n)) return;
         history.add(new History(id, Util.nz(name), Util.nz(number), now(), field, o, n));
     }
 
-    public List<History> historyFor(int id) {
+    public synchronized List<History> historyFor(int id) {
         List<History> out = new ArrayList<>();
         for (int i = history.size() - 1; i >= 0; i--) if (history.get(i).studentId() == id) out.add(history.get(i));
         return out;
     }
 
-    public List<History> allHistory() { return new ArrayList<>(history); }
+    public synchronized List<History> allHistory() { return new ArrayList<>(history); }
 
-    public void addNote(int id, String note) { notes.add(new Note(id, now(), note)); }
+    public synchronized void addNote(int id, String note) { notes.add(new Note(id, now(), note)); }
 
     /** Newest first. Notes that start with [!] are pinned to the top when pinnedFirst is true. */
-    public List<Note> notesFor(int id, boolean pinnedFirst) {
+    public synchronized List<Note> notesFor(int id, boolean pinnedFirst) {
         List<Note> pinned = new ArrayList<>(), rest = new ArrayList<>();
         for (int i = notes.size() - 1; i >= 0; i--) {
             Note n = notes.get(i);
@@ -179,61 +198,74 @@ public final class Store {
     }
 
     // ---------- settings ----------
-    public String get(String key, String def) { return settings.getOrDefault(key, def); }
-    public void set(String key, Object value) { settings.put(key, String.valueOf(value)); }
-    public void unset(String key) { settings.remove(key); }
-    public int getInt(String key, int def, int min, int max) {
+    public synchronized String get(String key, String def) { return settings.getOrDefault(key, def); }
+    public synchronized void set(String key, Object value) { settings.put(key, String.valueOf(value)); }
+    public synchronized void unset(String key) { settings.remove(key); }
+    public synchronized int getInt(String key, int def, int min, int max) {
         try { return Math.max(min, Math.min(max, Integer.parseInt(get(key, String.valueOf(def)).trim()))); } catch (NumberFormatException e) { return def; }
     }
-    public int reminderMonths() { return getInt("visa_reminder_months", 3, 0, 24); }
+    public synchronized int reminderMonths() { return getInt("visa_reminder_months", 3, 0, 24); }
 
     // ---------- backups ----------
-    public boolean autoBackupEnabled() { return get("auto_backup_enabled", "1").equals("1"); }
-    public Path backupFolder() {
+    public synchronized boolean autoBackupEnabled() { return get("auto_backup_enabled", "1").equals("1"); }
+    public synchronized Path backupFolder() {
         String f = get("auto_backup_dir", "");
         return f.isBlank() ? dir.resolve("backups") : Paths.get(f);
     }
-    public int backupKeep() { return getInt("auto_backup_keep", 14, 1, 365); }
+    public synchronized int backupKeep() { return getInt("auto_backup_keep", 14, 1, 365); }
 
     /** One backup file per day. Returns the file, or null if nothing was done. */
     public Path runAutoBackup(boolean overwrite, boolean force) {
-        if (!autoBackupEnabled() && !force) return null;
-        Path folder = backupFolder();
+        boolean enabled;
+        Path folder;
+        int keep;
+        String second;
+        synchronized (this) {
+            enabled = autoBackupEnabled();
+            if (!enabled && !force) return null;
+            folder = backupFolder();
+            keep = backupKeep();
+            second = get("auto_backup_dir2", "").trim();
+        }
         Path path = folder.resolve("renewal_auto_" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + ".json");
-        try {
-            Files.createDirectories(folder);
-            if (Files.exists(path) && !(overwrite || force)) return null;
-            Path tmp = folder.resolve(path.getFileName() + ".tmp");
-            Files.writeString(tmp, toJson(), StandardCharsets.UTF_8);
-            Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
-            List<String> names = new ArrayList<>();
-            try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) names.add(p.getFileName().toString()); }
-            Collections.sort(names);
-            for (int i = 0; i < names.size() - backupKeep(); i++) { try { Files.deleteIfExists(folder.resolve(names.get(i))); } catch (IOException ignored) { } }
-            String second = get("auto_backup_dir2", "").trim();
-            String secondError = "";
-            if (!second.isEmpty()) {
-                try {
-                    Path f2 = Paths.get(second);
-                    Files.createDirectories(f2);
-                    Files.copy(path, f2.resolve(path.getFileName()), StandardCopyOption.REPLACE_EXISTING);
-                    List<String> n2 = new ArrayList<>();
-                    try (var ds = Files.newDirectoryStream(f2, "renewal_auto_*.json")) { for (Path p : ds) n2.add(p.getFileName().toString()); }
-                    Collections.sort(n2);
-                    for (int i = 0; i < n2.size() - backupKeep(); i++) { try { Files.deleteIfExists(f2.resolve(n2.get(i))); } catch (IOException ignored) { } }
-                } catch (IOException | RuntimeException e2) { secondError = "Second folder: " + e2.getMessage(); }
+        synchronized (backupLock) {
+            try {
+                Files.createDirectories(folder);
+                if (Files.exists(path) && !(overwrite || force)) return null;
+                String json = toJson();
+                Path tmp = folder.resolve(path.getFileName() + ".tmp");
+                Files.writeString(tmp, json, StandardCharsets.UTF_8);
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+                List<String> names = new ArrayList<>();
+                try (var ds = Files.newDirectoryStream(folder, "renewal_auto_*.json")) { for (Path p : ds) names.add(p.getFileName().toString()); }
+                Collections.sort(names);
+                for (int i = 0; i < names.size() - keep; i++) { try { Files.deleteIfExists(folder.resolve(names.get(i))); } catch (IOException ignored) { } }
+                String secondError = "";
+                if (!second.isEmpty()) {
+                    try {
+                        Path f2 = Paths.get(second);
+                        Files.createDirectories(f2);
+                        Files.copy(path, f2.resolve(path.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                        List<String> n2 = new ArrayList<>();
+                        try (var ds = Files.newDirectoryStream(f2, "renewal_auto_*.json")) { for (Path p : ds) n2.add(p.getFileName().toString()); }
+                        Collections.sort(n2);
+                        for (int i = 0; i < n2.size() - keep; i++) { try { Files.deleteIfExists(f2.resolve(n2.get(i))); } catch (IOException ignored) { } }
+                    } catch (IOException | RuntimeException e2) { secondError = "Second folder: " + e2.getMessage(); }
+                }
+                String stamp = OffsetDateTime.now().withNano(0).toString();
+                synchronized (this) {
+                    set("last_auto_backup_at", stamp); set("last_auto_backup_path", path.toString()); set("last_backup_at", stamp); set("auto_backup_error", secondError);
+                    save();
+                }
+                return path;
+            } catch (IOException e) {
+                synchronized (this) { set("auto_backup_error", e.getMessage()); save(); }
+                return null;
             }
-            String stamp = OffsetDateTime.now().withNano(0).toString();
-            set("last_auto_backup_at", stamp); set("last_auto_backup_path", path.toString()); set("last_backup_at", stamp); set("auto_backup_error", secondError);
-            save();
-            return path;
-        } catch (IOException e) {
-            set("auto_backup_error", e.getMessage()); save();
-            return null;
         }
     }
 
-    public void backupTo(Path target) throws IOException {
+    public synchronized void backupTo(Path target) throws IOException {
         Files.writeString(target, toJson(), StandardCharsets.UTF_8);
         set("last_backup_at", OffsetDateTime.now().withNano(0).toString());
         save();
@@ -241,7 +273,7 @@ public final class Store {
 
     public record BackupInfo(Path path, String label, long size, Integer count) {}
 
-    public List<BackupInfo> listAutoBackups() {
+    public synchronized List<BackupInfo> listAutoBackups() {
         List<BackupInfo> out = new ArrayList<>();
         Path folder = backupFolder();
         if (!Files.isDirectory(folder)) return out;
@@ -261,15 +293,20 @@ public final class Store {
     }
 
     /** Replaces everything with the backup after saving a safety copy. Throws if the file is not a valid backup. */
-    public Path restoreFrom(Path backup) throws IOException {
+    public synchronized Path restoreFrom(Path backup) throws IOException {
         String text = Files.readString(backup, StandardCharsets.UTF_8);
-        Map<String, Object> root;
-        try { root = Json.asMap(Json.parse(text)); } catch (RuntimeException e) { throw new IOException("This file doesn't look like a valid renewal app backup."); }
-        if (!(root.get("students") instanceof List)) throw new IOException("This file doesn't look like a valid renewal app backup.");
+        ParsedData parsed;
+        try {
+            Map<String, Object> root = Json.asMap(Json.parse(text));
+            if (!(root.get("students") instanceof List)) throw new IOException("This file doesn't look like a valid renewal app backup.");
+            parsed = parseData(text);
+        } catch (RuntimeException e) {
+            throw new IOException("This file doesn't look like a valid renewal app backup.", e);
+        }
         Path safety = dir.resolve("renewal_backup_before_restore_" + stamp() + ".json");
         Files.writeString(safety, toJson(), StandardCharsets.UTF_8);
         String theme = get("theme", "light");
-        readFrom(text);
+        applyData(parsed);
         set("theme", theme);
         save();
         return safety;

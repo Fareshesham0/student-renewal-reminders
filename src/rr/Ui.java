@@ -287,13 +287,29 @@ public final class Ui {
     }
 
     // ---------- dialogs ----------
+    static Dimension clampDialogSize(int w, int h, Rectangle bounds, Insets insets) {
+        int maxW = Math.max(320, bounds.width - insets.left - insets.right - 32);
+        int maxH = Math.max(240, bounds.height - insets.top - insets.bottom - 32);
+        return new Dimension(Math.min(w, maxW), Math.min(h, maxH));
+    }
+
     public static JDialog dialog(Window owner, String title, int w, int h) {
         JDialog d = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
         d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         d.getContentPane().setBackground(Theme.BG);
         d.getContentPane().setLayout(new BorderLayout());
-        d.setSize(w, h);
+        GraphicsConfiguration gc = owner != null ? owner.getGraphicsConfiguration() : null;
+        if (gc == null) gc = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+        Rectangle bounds = gc.getBounds();
+        Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        Dimension size = clampDialogSize(w, h, bounds, insets);
+        d.setSize(size);
         d.setLocationRelativeTo(owner);
+        int minX = bounds.x + insets.left, maxX = bounds.x + bounds.width - insets.right - size.width;
+        int minY = bounds.y + insets.top, maxY = bounds.y + bounds.height - insets.bottom - size.height;
+        int x = Math.max(minX, Math.min(d.getX(), Math.max(minX, maxX)));
+        int y = Math.max(minY, Math.min(d.getY(), Math.max(minY, maxY)));
+        d.setLocation(x, y);
         Images.apply(d);
         return d;
     }

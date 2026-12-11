@@ -200,6 +200,24 @@ public final class Store {
         return pinned;
     }
 
+    /** Returns student IDs that have a matching note or history entry for the given lowercase query. */
+    public synchronized Set<Integer> matchingNoteAndHistoryIds(String query) {
+        Set<Integer> ids = new HashSet<>();
+        for (Note n : notes) if (Util.lower(n.note()).contains(query)) ids.add(n.studentId());
+        for (History h : history) {
+            if (Util.lower(h.field()).contains(query) || Util.lower(h.oldValue()).contains(query) || Util.lower(h.newValue()).contains(query))
+                ids.add(h.studentId());
+        }
+        return ids;
+    }
+
+    /** Removes orphaned contact notes for permanently deleted students while keeping history for reports. */
+    public synchronized void pruneOrphanNotes(Set<Integer> keepIds) {
+        Set<Integer> alive = new HashSet<>(keepIds);
+        for (Student s : students) alive.add(s.id);
+        notes.removeIf(n -> !alive.contains(n.studentId()));
+    }
+
     // ---------- settings ----------
     public synchronized String get(String key, String def) { return settings.getOrDefault(key, def); }
     public synchronized void set(String key, Object value) { settings.put(key, String.valueOf(value)); }

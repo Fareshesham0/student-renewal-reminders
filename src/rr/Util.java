@@ -62,7 +62,7 @@ public final class Util {
         try { return v == null || v.isBlank() ? null : LocalDate.parse(v.trim()); } catch (DateTimeException e) { return null; }
     }
 
-    private static final String[] DATE_FORMATS = {"uuuu-M-d", "d/M/uuuu", "M/d/uuuu", "d-M-uuuu", "M-d-uuuu", "d MMM uuuu", "MMM d, uuuu", "MMMM d, uuuu", "d MMMM uuuu"};
+    private static final String[] DATE_FORMATS = {"uuuu-M-d", "d/M/uuuu", "M/d/uuuu", "d-M-uuuu", "M-d-uuuu", "d MMM uuuu", "MMM d, uuuu", "MMMM d, uuuu", "d MMMM uuuu", "d/M/uu", "M/d/uu", "d-M-uu", "M-d-uu"};
 
     /** Turns many date spellings (and Excel serial numbers) into yyyy-MM-dd. Unknown text is returned unchanged. */
     public static String parseDate(String value) {
@@ -190,7 +190,7 @@ public final class Util {
     }
 
     public static List<List<String>> parseCsv(String text) {
-        if (text.startsWith("﻿")) text = text.substring(1);
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
         List<List<String>> rows = new ArrayList<>();
         List<String> row = new ArrayList<>();
         StringBuilder cell = new StringBuilder();

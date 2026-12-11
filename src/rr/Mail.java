@@ -59,10 +59,10 @@ public final class Mail {
         } else {
             List<String> missing = Util.missingDocuments(s);
             var reminder = Util.reminderDate(s.visaExpiry, months);
-            v.put("name", s.name); v.put("email", s.email); v.put("visa_expiry", s.visaExpiry);
-            v.put("reminder_date", reminder == null ? "" : reminder.toString());
+            v.put("name", s.name); v.put("email", s.email); v.put("visa_expiry", Util.dmy(s.visaExpiry));
+            v.put("reminder_date", reminder == null ? "" : Util.fmtDMY(reminder));
             v.put("missing_documents", missing.isEmpty() ? "nothing, all documents received" : String.join(", ", missing));
-            v.put("passport_expiry", s.passportExpiry);
+            v.put("passport_expiry", Util.dmy(s.passportExpiry));
         }
         return new String[]{fill(t.subject(), v), fill(t.body(), v)};
     }

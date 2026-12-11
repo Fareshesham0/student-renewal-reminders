@@ -26,7 +26,7 @@ public final class Dashboard extends JPanel {
 
     static final String[][] PIPELINE = {
         {"notyet", "Not yet", "#9aa9b5", "Not yet"}, {"waiting", "Waiting for documents", "#c8922e", "Waiting for documents"}, {"collected", "Documents collected", "#4f8a9c", "Ready to submit"},
-        {"submitted", "Submitted to EMGS", "#7a69a8", "Submitted to EMGS"}, {"done", "Renewal done", "#4c9a6a", ""}};
+        {"submitted", "Submitted to EMGS", "#7a69a8", "Submitted to EMGS"}, {"done", "Renewal done", "#4c9a6a", "Renewal done"}};
 
     public Dashboard(App app) {
         super(new BorderLayout(0, 12));

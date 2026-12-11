@@ -37,7 +37,7 @@ public final class App {
 
     public static final String[] FILTERS;
     static {
-        List<String> f = new ArrayList<>(List.of("Today", "All students", "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted", "Reminders due", "Upcoming reminders", "Not yet", "Waiting for documents", "Submitted to EMGS", "Passport not returned", "Missing documents", "Ready to submit", "Waiting for passport return", "Passport expiring (6 months)", "Visa expiring (30 days)", "Archived students"));
+        List<String> f = new ArrayList<>(List.of("Today", "All students", "In Study", "Defer (NonMC)", "Deferred (UnReg)", "VIVA (PG)", "Extended VIVA (PG)", "Study Completed", "Quitted", "Reminders due", "Upcoming reminders", "Not yet", "Waiting for documents", "Submitted to EMGS", "Renewal done", "Passport not returned", "Missing documents", "Ready to submit", "Waiting for passport return", "Passport expiring (6 months)", "Visa expiring (30 days)", "Archived students"));
         for (String m : Util.MONTHS) f.add(m + " renewals");
         FILTERS = f.toArray(new String[0]);
     }
@@ -382,6 +382,10 @@ public final class App {
 
     /** Which students the current filter, search and country choice show. */
     boolean matches(Student s, String mode, String query, String countryFilter, LocalDate today, int months) {
+        return matches(s, mode, query, countryFilter, today, months, null);
+    }
+
+    boolean matches(Student s, String mode, String query, String countryFilter, LocalDate today, int months, Set<Integer> noteAndHistoryHits) {
         boolean archived = s.archived;
         LocalDate due = Util.reminderDate(s.visaExpiry, months);
         boolean emailDue = Util.emailDue(s, months, today);
@@ -392,9 +396,12 @@ public final class App {
             boolean hit = false;
             for (String v : new String[]{s.studentId, s.name, s.email, s.personalEmail, s.phone, s.studyStatus, s.fullAddress(), s.country, s.notes, s.passportNumber, s.programme, s.mode, s.gender, s.intakeSemester, s.intakeAdmission, s.visaExpiry, s.passportExpiry})
                 if (Util.lower(v).contains(query)) { hit = true; break; }
-            if (!hit) for (Store.Note n : store.notesFor(s.id, false)) if (Util.lower(n.note()).contains(query)) { hit = true; break; }
-            if (!hit) for (Store.History h : store.historyFor(s.id))
-                if (Util.lower(h.field()).contains(query) || Util.lower(h.oldValue()).contains(query) || Util.lower(h.newValue()).contains(query)) { hit = true; break; }
+            if (!hit && noteAndHistoryHits != null) hit = noteAndHistoryHits.contains(s.id);
+            else if (!hit) {
+                for (Store.Note n : store.notesFor(s.id, false)) if (Util.lower(n.note()).contains(query)) { hit = true; break; }
+                if (!hit) for (Store.History h : store.historyFor(s.id))
+                    if (Util.lower(h.field()).contains(query) || Util.lower(h.oldValue()).contains(query) || Util.lower(h.newValue()).contains(query)) { hit = true; break; }
+            }
             if (!hit) return false;
         }
         if (countryFilter.equals("Not set")) { if (!Util.cleanCountry(s.country).isEmpty()) return false; }
@@ -411,6 +418,7 @@ public final class App {
             case "Not yet" -> s.renewalStatus.equals("Not yet");
             case "Waiting for documents" -> s.renewalStatus.equals("Waiting for documents");
             case "Submitted to EMGS" -> Util.isSubmitted(s.renewalStatus);
+            case "Renewal done" -> "Done".equals(s.renewalStatus);
             case "Passport expiring (6 months)" -> Util.passportSoon(s, today);
             case "Visa expiring (30 days)" -> Util.visaSoon(s, today);
             case "Passport not returned", "Waiting for passport return" -> returnedWait;
@@ -439,8 +447,9 @@ public final class App {
         String country = (String) countryBox.getSelectedItem();
         if (country == null) country = "All countries";
         List<Student> all = store.all();
+        Set<Integer> noteAndHistoryHits = query.isEmpty() ? Set.of() : store.matchingNoteAndHistoryIds(query);
         List<Student> rows = new ArrayList<>();
-        for (Student s : baseSorted(all)) if (matches(s, mode, query, country, today, months)) rows.add(s);
+        for (Student s : baseSorted(all)) if (matches(s, mode, query, country, today, months, noteAndHistoryHits)) rows.add(s);
         model.set(rows, today, months);
         ticked.retainAll(idsOf(rows));
         table.clearSelection();
@@ -747,6 +756,9 @@ public final class App {
 
     public void setUndo(List<Store.UndoItem> items) {
         lastUndo = new ArrayList<>(items);
+        Set<Integer> keep = new HashSet<>();
+        for (Store.UndoItem item : lastUndo) keep.add(item.id());
+        store.pruneOrphanNotes(keep);
         if (undoBtn != null) undoBtn.setEnabled(true);
     }
 
@@ -757,6 +769,7 @@ public final class App {
         int n = lastUndo.size();
         if (!Ui.confirm(frame, "Undo last change?", n == 1 ? "Undo the most recent saved student change?" : "Undo the most recent action for " + n + " student records?")) return;
         for (int i = n - 1; i >= 0; i--) store.restore(lastUndo.get(i).id(), lastUndo.get(i).before());
+        store.pruneOrphanNotes(Set.of());
         boolean saved = saveStore();
         lastUndo = null;
         undoBtn.setEnabled(false);

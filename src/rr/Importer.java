@@ -101,7 +101,7 @@ public final class Importer {
         return switch (f) {
             case "name" -> s.name; case "student_id" -> s.studentId; case "country" -> s.country; case "email" -> s.email;
             case "phone" -> s.phone; case "visa_expiry" -> s.visaExpiry; case "passport_number" -> s.passportNumber;
-            case "passport_expiry" -> s.passportExpiry; case "study_status" -> s.studyStatus; case "home_address" -> "";
+            case "passport_expiry" -> s.passportExpiry; case "study_status" -> s.studyStatus; case "home_address" -> s.fullAddress();
             case "notes" -> s.notes; case "personal_email" -> s.personalEmail; case "gender" -> s.gender;
             case "intake_semester" -> s.intakeSemester; case "intake_admission" -> s.intakeAdmission; case "programme" -> s.programme;
             case "mode" -> s.mode; case "address1" -> s.address1; case "address2" -> s.address2; case "city" -> s.city;
@@ -113,7 +113,8 @@ public final class Importer {
         switch (f) {
             case "name" -> s.name = v; case "student_id" -> s.studentId = v; case "country" -> s.country = v; case "email" -> s.email = v;
             case "phone" -> s.phone = v; case "visa_expiry" -> s.visaExpiry = v; case "passport_number" -> s.passportNumber = v;
-            case "passport_expiry" -> s.passportExpiry = v; case "study_status" -> s.studyStatus = v; case "home_address" -> s.address1 = v;
+            case "passport_expiry" -> s.passportExpiry = v; case "study_status" -> s.studyStatus = v;
+            case "home_address" -> { s.address1 = v; s.address2 = ""; s.city = ""; s.state = ""; s.postcode = ""; s.homeAddress = ""; }
             case "notes" -> s.notes = v; case "personal_email" -> s.personalEmail = v; case "gender" -> s.gender = v;
             case "intake_semester" -> s.intakeSemester = v; case "intake_admission" -> s.intakeAdmission = v; case "programme" -> s.programme = v;
             case "mode" -> s.mode = v; case "address1" -> s.address1 = v; case "address2" -> s.address2 = v; case "city" -> s.city = v;

@@ -96,11 +96,11 @@ public final class Dialogs extends DataDialogs {
                 st.add(t);
                 st.record(t, "Record created", "", "Student added");
             }
-            st.save();
+            boolean saved = app.saveStore();
             app.setUndo(before != null ? List.of(new Store.UndoItem(t.id, before)) : List.of(new Store.UndoItem(t.id, null)));
             d.dispose();
             app.refresh();
-            app.showSaved("Saved");
+            if (saved) app.showSaved("Saved");
         };
         Dashboard.ScrollPanel holder = new Dashboard.ScrollPanel();
         holder.setLayout(new BorderLayout());
@@ -244,11 +244,11 @@ public final class Dialogs extends DataDialogs {
             boolean[] was = {before.checklistPassportReceived, before.photoReceived, before.formsReceived, before.lastResultReceived, before.otherDocumentsReceived};
             for (int i = 0; i < 5; i++) app.store.record(s, labels[i] + " status", was[i] ? "Received" : "Missing", got[i] ? "Received" : "Missing");
             app.store.record(s, "Additional missing documents", before.customMissingDocuments, s.customMissingDocuments);
-            app.store.save();
+            boolean saved = app.saveStore();
             app.setUndo(before);
             d.dispose();
             app.refresh();
-            app.showSaved("Saved");
+            if (saved) app.showSaved("Saved");
         }));
         d.setVisible(true);
     }
@@ -392,11 +392,11 @@ public final class Dialogs extends DataDialogs {
             List<Store.UndoItem> undo = new ArrayList<>();
             for (int i = 0; i < list.size(); i++) { Student s = st.find(list.get(i).id); if (s != null) startNextRenewal(st, s, dates[i], undo); }
             app.setUndo(undo);
-            st.save();
+            boolean saved = app.saveStore();
             d.dispose();
             app.clearTicks();
             app.refresh();
-            app.showSaved(Util.plural(undo.size(), "student") + " moved to the next renewal \u00b7 undo is available");
+            if (saved) app.showSaved(Util.plural(undo.size(), "student") + " moved to the next renewal \u00b7 undo is available");
         }));
         d.setVisible(true);
     }
@@ -454,7 +454,7 @@ public final class Dialogs extends DataDialogs {
         Ui.dialogBody(d, c, Ui.button("Cancel", d::dispose), Ui.button(single ? "Open email draft" : "Open email drafts", Ui.Kind.PRIMARY, () -> {
             List<String> ccList = Mail.parseAddresses(cc.getText());
             Mail.Template t = Mail.find(templates, (String) tbox.getSelectedItem());
-            st.set("email_cc", String.join(", ", ccList)); st.set("last_email_template", t.name()); st.save();
+            st.set("email_cc", String.join(", ", ccList)); st.set("last_email_template", t.name()); app.saveStore();
             int months = st.reminderMonths();
             st.set("email_send_to", (String) sendTo.getSelectedItem());
             int pick = sendTo.getSelectedIndex();
@@ -575,7 +575,7 @@ public final class Dialogs extends DataDialogs {
                 if (!seen.add(t.name().toLowerCase(Locale.ROOT))) { Ui.error(d, "Names must be different", "Two templates have the same name."); return; }
             }
             Mail.saveTemplates(st, list);
-            st.save();
+            if (!app.saveStore()) return;
             d.dispose();
             Ui.info(app.frame, "Templates saved", "Your email templates are saved on this computer.");
         }));
@@ -592,7 +592,7 @@ public final class Dialogs extends DataDialogs {
         Ui.addAll(c, Ui.label("Choose how early the visa renewal reminder should appear.", Font.PLAIN, 13f, c("#52606d")), Ui.gap(12), row, Ui.gap(10), Ui.label("Months before visa expiry (0–24). The default is 3 months.", Font.PLAIN, 12f, c("#52606d")));
         Ui.dialogBody(d, c, Ui.button("Cancel", d::dispose), Ui.button("Save timing", Ui.Kind.PRIMARY, () -> {
             app.store.set("visa_reminder_months", months.getValue());
-            app.store.save();
+            if (!app.saveStore()) return;
             d.dispose();
             app.refresh();
         }));

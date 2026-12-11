@@ -21,17 +21,24 @@ Needs JDK 21 (and WiX Toolset 3.14 for the installer). On Windows, double-click 
 Output: `dist\Student Renewal Reminders\` (portable app) and `dist\setup\` (installer).
 
 ## Automatic builds on GitHub
-Push a tag such as `v3.1` (or run the workflow by hand from the **Actions** tab). The workflow in `.github/workflows/build-installer.yml` builds the installer on a Windows runner and attaches it to a Release.
+Push a tag such as `v3.2` (or run the workflow by hand from the **Actions** tab). The workflow in `.github/workflows/build-installer.yml` builds the installer on a Windows runner and attaches it to a Release.
 
 ```
-git tag v3.1
-git push origin v3.1
+git tag v3.2
+git push origin v3.2
 ```
 
 ## Privacy
 Student data lives in `%APPDATA%\StudentRenewalReminders` on the user's PC and is never part of this repository. `.gitignore` blocks `.json`, `.xlsx`, `.csv`, `.docx` and `.pdf` files so a student list can't be committed by accident.
 
 See `docs/USER_GUIDE.txt` for the user guide and `PROJECT_NOTES.md` for design decisions.
+
+## What's new in 3.2
+- **Consistent `dd/MM/yyyy` dates**: email draft placeholders (`{visa_expiry}`, `{reminder_date}`, `{passport_expiry}`) and Excel date exports now use `dd/mm/yyyy`, and 2-digit year dates (such as `15/03/27`) parse cleanly.
+- **Reliability & error surfacing**: all remaining dialogs (student form, missing documents, next renewal, email templates, reminder timing) now show an error if saving fails; orphaned contact notes for deleted students are pruned when Undo is cleared.
+- **Faster live search & importer fix**: search pre-indexes note and history matches, and re-importing a single-line `Home address` compares against the combined address without false update flags.
+- **Dashboard**: "Renewal done" in the Application status pipeline is now clickable.
+- **Unit tests**: added `src/test/AppTest.java` (zero-dependency Java 21 tests).
 
 ## What's new in 3.1
 - **New import layout**: title line and blank line above the headings are found automatically. Columns: student ID, name, citizenship, passport number, gender, intake semester and admission, programme title, mode, student status, address parts (joined into one Home address), HP number, UniKL email, personal email, passport expiry and visa expiry (dates or any text).

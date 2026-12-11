@@ -39,6 +39,12 @@ NOTES
     Click More info, then Run anyway.
   - Daily notifications: click "Enable daily notifications" in the app (09:00 every day).
 
+WHAT'S NEW IN 3.2
+  - Email drafts and Excel exports now use dd/MM/yyyy dates; 2-digit year dates (like 15/03/27) parse cleanly.
+  - All save dialogs now show an error if writing to disk fails.
+  - Re-importing a single-line Home address no longer flags unchanged rows as updates.
+  - Faster live search in Find, and "Renewal done" is clickable on the Dashboard pipeline.
+
 WHAT'S NEW IN 3.1
   - New column layout (UniKL email + Personal email, Gender, Intake semester/admission, Programme, Mode, split address fields).
   - 7 study statuses (In Study, Defer (NonMC), Deferred (UnReg), VIVA (PG), Extended VIVA (PG), Study Completed, Quitted).

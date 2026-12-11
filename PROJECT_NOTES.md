@@ -1,11 +1,11 @@
-# Student Renewal Reminders - project notes (current: version 3.1, Java)
+# Student Renewal Reminders - project notes (current: version 3.2, Java)
 
 Replaces the old Python app (RenewalReminder v2.6/v2.7 .py). Same look and features, rewritten in Java (Swing) with no outside libraries.
 
 ## How it is built
 - Double-click `build.bat` in the project folder (works with spaces in the path). It finds or installs JDK 21, compiles `src/rr`, and makes `dist\Student Renewal Reminders\Student Renewal Reminders.exe` (runs without installing).
 - Setup.exe is optional: install WiX Toolset 3.14 as administrator, then run `build.bat` again -> `dist\setup\`.
-- GitHub: `.github/workflows/build-installer.yml` builds the app folder (zip) and Setup.exe on GitHub (Windows runner) whenever a tag like `v3.0` is pushed, or by hand from the Actions tab, and attaches them to a Release. Never commit student data (`.gitignore` blocks json/xlsx/csv).
+- GitHub: `.github/workflows/build-installer.yml` builds the app folder (zip) and Setup.exe on GitHub (Windows runner) whenever a tag like `v3.2` is pushed, or by hand from the Actions tab, and attaches them to a Release. Never commit student data (`.gitignore` blocks json/xlsx/csv).
 - `build_log.txt` is written on every run; send it when something fails.
 
 ## Data
@@ -15,7 +15,7 @@ Replaces the old Python app (RenewalReminder v2.6/v2.7 .py). Same look and featu
 ## Decisions to keep
 - No startup PIN, no shared database (one person, shares Excel), no WhatsApp, no email attachments yet.
 - No auto-archive: a student whose renewal is Done stays in the list so "Next renewal" can start the next cycle. Archiving is manual only. Only passport expiry is tracked (no insurance / programme end date).
-- Version number never shown in the app UI (only in file names and a first-line comment). Each version gets its own folder: Student Renewal Reminders 3.0, 3.1, .
+- Version number never shown in the app UI (only in file names and a first-line comment). Each version gets its own folder: Student Renewal Reminders 3.0, 3.1, 3.2.
 - Dates and the 12-month chart follow each computer's clock; the app refreshes when the day changes.
 - Renewal status order: Not yet, Waiting for documents, Collected, Submitted to EMGS, EMGS request passport, EMGS issue, Done (plus Complete and Online payment columns). "Not yet", post-submission EMGS statuses, and "Done" students are not counted as missing documents.
 - Follow-ups were removed completely (the office does not do them): no card, filter, column, form field, email template or stored date. Old follow-up data is dropped the next time the file is saved. A saved "Follow-up" email template from the old built-in set is hidden automatically.
